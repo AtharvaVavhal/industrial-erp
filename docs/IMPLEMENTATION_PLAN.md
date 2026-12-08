@@ -28,9 +28,10 @@ Package `com.industrialerp.masters`: `config`, `controller`, `service`, `reposit
 - Errors are problem details (`status`, `detail`, and `errors` per field on validation).
 - Lookup values can be listed and added, not edited or deleted.
 
-## Phase 3 - Frontend (about 45 min)
-API client and shared table/form components; Customer and Supplier screens; Item form with the
-mapping section (see REQUIREMENTS.md); mapping screens; dashboard.
+## Phase 3 - Frontend (done 2026-12-08)
+Dashboard and the three masters (list, add, view, edit, delete). Both mappings are edited inside the
+Item form and saved with the item; there are no separate mapping screens (the `/api/mappings/*`
+endpoints are not used by the UI). Field lists live in `frontend/src/masters.ts`.
 
 ## Phase 4 - Verification (about 15 min)
 End-to-end pass against MySQL, build and lint, Swagger review.
