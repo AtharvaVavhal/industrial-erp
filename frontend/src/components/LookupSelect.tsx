@@ -3,16 +3,18 @@ import { api, type Lookup } from '../api'
 import { useApi } from '../useApi'
 
 /** Dropdown fed by /api/lookups/{type}, with an inline "add missing value" control. */
-export function LookupSelect({ id, type, label, value, parentId, needsParent, readOnly, onChange }: {
+export function LookupSelect({ id, type, label, value, parentId, parentLabel, readOnly, onChange }: {
   id: string
   type: string
   label: string
   value: string
   parentId?: string
-  needsParent: boolean
+  /** Set for dependent dropdowns (state needs a country, and so on). */
+  parentLabel?: string
   readOnly: boolean
   onChange: (value: string) => void
 }) {
+  const needsParent = parentLabel !== undefined
   const blocked = needsParent && !parentId
   const { data, error, reload } = useApi<Lookup[]>(
     blocked ? null : `/lookups/${type}${needsParent ? `?parentId=${parentId}` : ''}`,
@@ -51,7 +53,7 @@ export function LookupSelect({ id, type, label, value, parentId, needsParent, re
           disabled={readOnly || blocked}
           onChange={(e) => onChange(e.target.value)}
         >
-          <option value="">{blocked ? 'Select parent first' : '--Select--'}</option>
+          <option value="">{blocked ? `Select a ${parentLabel?.toLowerCase()} first` : '--Select--'}</option>
           {data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
         {!readOnly && (

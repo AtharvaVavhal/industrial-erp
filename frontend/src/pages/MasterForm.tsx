@@ -172,7 +172,7 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
           label={f.label}
           value={values[f.name]}
           parentId={f.parent ? values[f.parent] : undefined}
-          needsParent={!!f.parent}
+          parentLabel={fields.find((p) => p.name === f.parent)?.label}
           readOnly={readOnly}
           onChange={(v) => set(f.name, v)}
         />
@@ -189,26 +189,22 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
 
   // Legacy text with no lookup id would otherwise be invisible.
   const unlinked = Object.entries(master.derived).filter(([t, i]) => record?.[t] && !record[i])
-  const heading = mode === 'new' ? `New ${master.singular}` : `${mode === 'edit' ? 'Edit' : 'View'} ${master.singular}`
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{heading}</h2>
-        {record?.systemEntryDate && (
-          <span className="text-xs text-slate-500">
-            Entered {new Date(String(record.systemEntryDate)).toLocaleString()}
-          </span>
-        )}
-      </div>
+    <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4">
+      {record?.systemEntryDate && (
+        <p className="text-right text-xs text-slate-500">
+          Entered {new Date(String(record.systemEntryDate)).toLocaleString()}
+        </p>
+      )}
       <ErrorBanner message={saveError} />
       {master.sections.map((section) => (
         <section key={section.title} className="panel">
           <h3 className="panel-title">{section.title}</h3>
-          <div className="grid gap-x-4 gap-y-3 p-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid items-start gap-x-5 gap-y-4 p-5 md:grid-cols-2 xl:grid-cols-3">
             {section.fields.map((f) => (
               <div key={f.name} className={f.kind === 'textarea' ? 'md:col-span-2 xl:col-span-3' : ''}>
-                <label htmlFor={f.name} className="mb-1 block text-xs font-semibold text-slate-600">
+                <label htmlFor={f.name} className="mb-1.5 block text-xs font-medium text-slate-600">
                   {f.label}{f.required && <span className="text-red-600"> *</span>}
                 </label>
                 {control(f)}
@@ -224,7 +220,7 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
         </p>
       )}
       {isItem && <MappingSection key={resetCount} rows={mappings} readOnly={readOnly} onChange={setMappings} />}
-      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-slate-100 py-2">
+      <div className="sticky bottom-0 -mx-4 -mb-4 flex justify-end gap-2 border-t border-slate-200 bg-white px-4 py-3 md:-mx-5 md:-mb-5 md:px-5">
         {readOnly ? (
           <>
             <Link className="btn" to={`/${master.route}`}>Back to list</Link>

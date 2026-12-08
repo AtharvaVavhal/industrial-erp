@@ -286,7 +286,7 @@ await step('No page-level horizontal scroll at 1024px', async () => {
 
 
 const unsaved = () => page.getByRole('dialog', { name: 'Unsaved changes' })
-const side = (name) => page.getByRole('navigation').getByRole('link', { name })
+const side = (name) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name })
 
 await step('Unsaved changes: no prompt for an untouched or reverted form', async () => {
   await goto('/customers/new')

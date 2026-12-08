@@ -62,7 +62,7 @@ export function MasterList({ master }: { master: Master }) {
           <thead>
             <tr>
               {master.columns.map((c) => <th key={c.name} className="th">{c.label}</th>)}
-              <th className="th w-44">Actions</th>
+              <th className="th w-44 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -74,12 +74,12 @@ export function MasterList({ master }: { master: Master }) {
               </tr>
             )}
             {data?.content.map((record) => (
-              <tr key={record.id} className="hover:bg-sky-50">
+              <tr key={record.id} className="tr">
                 {master.columns.map((c) => <td key={c.name} className="td">{record[c.name] ?? '—'}</td>)}
-                <td className="td whitespace-nowrap">
-                  <Link className="mr-3 text-sky-700 hover:underline" to={`/${master.route}/${record.id}`}>View</Link>
-                  <Link className="mr-3 text-sky-700 hover:underline" to={`/${master.route}/${record.id}/edit`}>Edit</Link>
-                  <button type="button" className="cursor-pointer text-red-700 hover:underline"
+                <td className="td space-x-1.5 text-right whitespace-nowrap">
+                  <Link className="btn-row" to={`/${master.route}/${record.id}`}>View</Link>
+                  <Link className="btn-row" to={`/${master.route}/${record.id}/edit`}>Edit</Link>
+                  <button type="button" className="btn-row btn-row-danger"
                     onClick={() => { setDeleteError(''); setDoomed(record) }}>Delete</button>
                 </td>
               </tr>

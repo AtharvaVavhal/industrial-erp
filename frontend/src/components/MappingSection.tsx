@@ -33,9 +33,8 @@ export function MappingSection({ rows, readOnly, onChange }: {
 
   function add() {
     const option = options?.find((o) => String(o.id) === selected)
-    if (!option) {
-      setMessage(`Select a ${type} to add.`)
-    } else if (rows.some((r) => r.type === type && r.id === option.id)) {
+    if (!option) return
+    if (rows.some((r) => r.type === type && r.id === option.id)) {
       setMessage(`${LABEL[type]} ${option.code} is already in the list.`)
     } else {
       onChange([...rows, { type, id: option.id, code: option.code, name: option.name }])
@@ -46,7 +45,7 @@ export function MappingSection({ rows, readOnly, onChange }: {
   return (
     <section className="panel">
       <h2 className="panel-title">Select Type &amp; Add Supplier/Customer to List</h2>
-      <div className="space-y-3 p-4">
+      <div className="space-y-4 p-5">
         {!readOnly && (
           <>
             <div className="flex gap-8 text-sm font-medium">
@@ -59,21 +58,22 @@ export function MappingSection({ rows, readOnly, onChange }: {
               ))}
             </div>
             <div className="grid items-end gap-3 md:grid-cols-[1fr_1fr_auto]">
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-xs font-medium text-slate-600">
                 Select Code
                 <select className="input mt-1 font-normal" value={selected} onChange={(e) => choose(e.target.value)}>
                   <option value="">Select Code</option>
                   {options?.map((o) => <option key={o.id} value={o.id}>{o.code}</option>)}
                 </select>
               </label>
-              <label className="text-xs font-semibold text-slate-600">
+              <label className="text-xs font-medium text-slate-600">
                 Select Name
                 <select className="input mt-1 font-normal" value={selected} onChange={(e) => choose(e.target.value)}>
                   <option value="">Select Name</option>
                   {options?.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.code})</option>)}
                 </select>
               </label>
-              <button type="button" className="btn btn-primary px-6" onClick={add}>Add</button>
+              <button type="button" className="btn btn-primary px-6" onClick={add}
+                disabled={!options?.some((o) => String(o.id) === selected)}>Add</button>
             </div>
             <ErrorBanner message={message || error} />
             {options?.length === 0 && (
@@ -99,14 +99,14 @@ export function MappingSection({ rows, readOnly, onChange }: {
                 </tr>
               )}
               {rows.map((row, index) => (
-                <tr key={`${row.type}-${row.id}`}>
+                <tr key={`${row.type}-${row.id}`} className="tr">
                   <td className="td">{index + 1}</td>
                   <td className="td">{LABEL[row.type]}</td>
                   <td className="td">{row.code}</td>
                   <td className="td">{row.name}</td>
                   {!readOnly && (
                     <td className="td">
-                      <button type="button" className="btn btn-danger px-2 py-0.5 text-xs"
+                      <button type="button" className="btn-row btn-row-danger"
                         aria-label={`Remove ${row.code}`}
                         onClick={() => { onChange(rows.filter((r) => r !== row)); setMessage('') }}>
                         Delete

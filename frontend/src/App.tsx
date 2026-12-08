@@ -1,43 +1,74 @@
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Icon } from './components/Icon'
 import { masters } from './masters'
 import { Dashboard } from './pages/Dashboard'
 import { MasterForm } from './pages/MasterForm'
 import { MasterList } from './pages/MasterList'
 
 const nav = [
-  { path: '/', title: 'Dashboard' },
-  ...masters.map((m) => ({ path: `/${m.route}`, title: m.title })),
+  { path: '/', title: 'Dashboard', icon: 'dashboard' as const },
+  ...masters.map((m) => ({ path: `/${m.route}`, title: m.title, icon: m.route })),
 ]
 
-export default function App() {
+/** Page title and breadcrumb trail derived from the URL. */
+function PageHeader() {
   const { pathname } = useLocation()
-  const current = nav.find((n) => n.path !== '/' && pathname.startsWith(n.path)) ?? nav[0]
+  const [route, id, action] = pathname.split('/').filter(Boolean)
+  const master = masters.find((m) => m.route === route)
+  const crumbs: { label: string; to?: string }[] = [{ label: 'Dashboard', to: '/' }]
+  let title = route ? 'Page not found' : 'Dashboard'
+
+  if (master) {
+    const step = !id ? '' : id === 'new' ? 'New' : action === 'edit' ? 'Edit' : 'View'
+    title = step ? `${step} ${master.singular}` : master.title
+    crumbs.push({ label: master.title, to: step ? `/${master.route}` : undefined })
+    if (step) crumbs.push({ label: step })
+  }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-100 text-slate-900 md:flex-row">
-      <nav className="shrink-0 bg-[#0f1e3d] p-3 text-slate-300 md:w-56">
-        <p className="mb-3 border-b border-white/10 px-3 pb-3 font-semibold text-white">Industrial ERP</p>
-        <div className="flex flex-wrap gap-1 md:flex-col">
+    <header className="border-b border-slate-200 bg-white px-4 py-3 md:px-5">
+      <nav aria-label="Breadcrumb">
+        <ol className="flex gap-1.5 text-xs text-slate-500">
+          {(route ? crumbs : [{ label: 'Home' }]).map((c, i) => (
+            <li key={c.label} className="flex gap-1.5">
+              {i > 0 && <span aria-hidden="true" className="text-slate-300">/</span>}
+              {c.to ? <Link className="hover:text-brand hover:underline" to={c.to}>{c.label}</Link> : <span>{c.label}</span>}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <h1 className="mt-0.5 text-lg font-semibold text-navy">{title}</h1>
+    </header>
+  )
+}
+
+export default function App() {
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas text-slate-900 md:flex-row">
+      <aside className="shrink-0 bg-navy p-3 text-slate-300 md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto">
+        <p className="mb-3 border-b border-white/10 px-3 pt-1 pb-3 font-semibold tracking-wide text-white">
+          Industrial ERP
+          <span className="block text-xs font-normal tracking-normal text-slate-400">Master Management</span>
+        </p>
+        <nav aria-label="Main" className="flex flex-wrap gap-1 md:flex-col">
           {nav.map((n) => (
             <NavLink
               key={n.path}
               to={n.path}
               end={n.path === '/'}
               className={({ isActive }) =>
-                `rounded px-3 py-2 text-sm ${isActive ? 'bg-sky-700 text-white' : 'hover:bg-white/10'}`
+                `flex items-center gap-2.5 rounded px-3 py-2 text-sm ${isActive ? 'bg-brand font-medium text-white' : 'hover:bg-white/10 hover:text-white'}`
               }
             >
+              <Icon name={n.icon} />
               {n.title}
             </NavLink>
           ))}
-        </div>
-      </nav>
-      <div className="min-w-0 flex-1">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3">
-          <h1 className="font-semibold">{current.title}</h1>
-          <span className="text-xs text-slate-500">Master Management</span>
-        </header>
-        <main className="p-4 md:p-5">
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <PageHeader />
+        <main className="flex-1 p-4 md:p-5">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             {masters.flatMap((m) => [
