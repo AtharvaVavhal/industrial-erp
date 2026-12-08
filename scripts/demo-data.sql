@@ -1,5 +1,6 @@
 -- OPTIONAL demo data for local testing. Not a migration and never loaded automatically.
--- Every record is marked with a DEMO- code or a "Demo" name. Safe to run more than once.
+-- Demo masters carry a DEMO- code. Dropdown values are illustrative, not official company master data.
+-- Safe to run more than once: existing values are left as they are.
 START TRANSACTION;
 
 INSERT INTO category (name) VALUES ('Demo Fasteners') ON DUPLICATE KEY UPDATE id = id;
@@ -8,6 +9,27 @@ INSERT INTO colour (name) VALUES ('Demo Silver') ON DUPLICATE KEY UPDATE id = id
 INSERT INTO customer_type (name) VALUES ('Demo Dealer') ON DUPLICATE KEY UPDATE id = id;
 INSERT INTO supplier_type (name) VALUES ('Demo Vendor') ON DUPLICATE KEY UPDATE id = id;
 INSERT INTO branch (name) VALUES ('Demo Branch') ON DUPLICATE KEY UPDATE id = id;
+
+-- Illustrative dropdown values.
+INSERT INTO sub_category (category_id, name)
+SELECT c.id, d.name FROM (VALUES ROW('Bolts'), ROW('Nuts'), ROW('Washers')) AS d (name)
+JOIN category c ON c.name = 'Demo Fasteners'
+ON DUPLICATE KEY UPDATE sub_category.id = sub_category.id;
+
+INSERT INTO city (state_id, name)
+SELECT s.id, d.city
+FROM (VALUES ROW('Maharashtra', 'Pune'), ROW('Maharashtra', 'Mumbai'), ROW('Maharashtra', 'Nashik'),
+             ROW('Gujarat', 'Ahmedabad'), ROW('Gujarat', 'Rajkot')) AS d (state, city)
+JOIN country co ON co.name = 'India'
+JOIN state s ON s.country_id = co.id AND s.name = d.state
+ON DUPLICATE KEY UPDATE city.id = city.id;
+
+INSERT INTO customer_type (name) VALUES ('Distributor'), ('Retailer'), ('Manufacturer'), ('Direct Customer')
+ON DUPLICATE KEY UPDATE id = id;
+INSERT INTO supplier_type (name) VALUES ('Manufacturer'), ('Raw Material Supplier'), ('Distributor')
+ON DUPLICATE KEY UPDATE id = id;
+INSERT INTO consignee (name) VALUES ('Demo Consignee') ON DUPLICATE KEY UPDATE id = id;
+INSERT INTO colour (name) VALUES ('Black'), ('White'), ('Silver'), ('Grey') ON DUPLICATE KEY UPDATE id = id;
 
 INSERT INTO item_master (item_code, item_name, material, hsn_code, gst_rate, purchase_cost, selling_price,
                          category_id, manufacturer_id, colour_id, color, unit_id, uom)

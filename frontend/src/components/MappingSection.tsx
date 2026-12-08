@@ -27,7 +27,7 @@ export function MappingSection({ rows, readOnly, onChange }: {
   // One selected id drives both dropdowns, so code and name cannot drift apart.
   const [selected, setSelected] = useState('')
   const [message, setMessage] = useState('')
-  const { data: options, error } = useApi<Option[]>(readOnly ? null : `/${type}s/options`)
+  const { data: options, error, loading } = useApi<Option[]>(readOnly ? null : `/${type}s/options`)
 
   function choose(next: string) {
     setSelected(next)
@@ -80,14 +80,14 @@ export function MappingSection({ rows, readOnly, onChange }: {
             <label className="label mb-0">
               Select Code
               <select className="input mt-1 font-normal" value={selected} onChange={(e) => choose(e.target.value)}>
-                <option value="">Select Code</option>
+                <option value="">{loading ? 'Loading…' : 'Select Code'}</option>
                 {options?.map((o) => <option key={o.id} value={o.id}>{o.code}</option>)}
               </select>
             </label>
             <label className="label mb-0">
               Select Name
               <select className="input mt-1 font-normal" value={selected} onChange={(e) => choose(e.target.value)}>
-                <option value="">Select Name</option>
+                <option value="">{loading ? 'Loading…' : 'Select Name'}</option>
                 {options?.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.code})</option>)}
               </select>
             </label>

@@ -58,9 +58,13 @@ Stop either one with `Ctrl+C`. Data stays in MySQL.
 Run after the backend has started at least once.
 
 ```bash
-./scripts/demo-data.sh load     # 3 items, 2 customers, 2 suppliers, 6 mappings, all marked DEMO
+./scripts/demo-data.sh load     # 3 items, 2 customers, 2 suppliers, 6 mappings, dropdown values
 ./scripts/demo-data.sh remove
 ```
+
+Demo records carry `DEMO-` codes. The demo dropdown values (cities, sub categories, types, colours,
+consignee) are illustrative, not official company master data. `remove` deletes those that are unused,
+matching by name. Loading again is safe.
 
 ## Demonstration walkthrough (about 5 minutes)
 
@@ -70,7 +74,7 @@ records left from an earlier run.
 | Time | Do | Say / show |
 |---|---|---|
 | 0:00 | Open the **Dashboard** | The five counts and recent items come from the database. |
-| 0:30 | **Customer Master > Add Customer**: code `CUST-001`, a name, Country *India*, State *Maharashtra*, **+** beside City to add `Pune` (or select it if it exists). **Save** | Only code and name are mandatory; State and City depend on the choice above. |
+| 0:30 | **Customer Master > Add Customer**: code `CUST-001`, a name, Country *India*, State *Maharashtra*, City *Pune*; show **+** by adding `Nagpur` if you wish. **Save** | Only code and name are mandatory; State and City depend on the choice above. |
 | 1:30 | **Supplier Master > Add Supplier**: code `SUPP-001`, a name. **Save** | Same pattern as customers. |
 | 2:00 | **Item Master > Add Item**: code `ITEM-001`, a name, Unit *Nos*, GST `18`, prices | Item fields from the original schema. |
 | 2:30 | Under **Select Type & Add Supplier/Customer to List**: *Is Supplier*, code `SUPP-001`, **Add**. Then *Is Customer*, code `CUST-001`, **Add** | The name follows the code. Pick the codes without `DEMO-`. |

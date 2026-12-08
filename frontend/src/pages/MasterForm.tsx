@@ -172,7 +172,8 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
     if (f.kind === 'lookup') {
       return (
         <LookupSelect
-          key={resetCount}
+          // A new parent starts the control afresh, dropping any half-typed new value.
+          key={`${resetCount}-${f.parent ? values[f.parent] : ''}`}
           id={f.name}
           type={f.lookup!}
           label={f.label}
