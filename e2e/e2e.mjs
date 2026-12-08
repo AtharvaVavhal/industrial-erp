@@ -71,7 +71,7 @@ async function addMapping(type, id) {
   await page.getByLabel(`Is ${type}`).check()
   await codeSelect().locator(`option[value="${id}"]`).waitFor({ state: 'attached' })
   await codeSelect().selectOption(String(id))
-  await button('Add').click()
+  await button('Add Mapping').click()
 }
 async function confirmDelete(code) {
   await row(code).getByRole('button', { name: 'Delete' }).click()

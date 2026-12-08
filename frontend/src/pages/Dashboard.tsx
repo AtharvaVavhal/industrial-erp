@@ -1,63 +1,71 @@
 import { Link } from 'react-router-dom'
 import type { DashboardSummary } from '../api'
 import { Icon } from '../components/Icon'
-import { ErrorBanner } from '../components/ui'
+import { EmptyState, ErrorBanner, Loading } from '../components/ui'
 import { masters } from '../masters'
 import { useApi } from '../useApi'
 
 export function Dashboard() {
-  const { data, error } = useApi<DashboardSummary>('/dashboard/summary')
-  const counts = [
-    ['Total Items', data?.items, 'items'],
-    ['Total Customers', data?.customers, 'customers'],
-    ['Total Suppliers', data?.suppliers, 'suppliers'],
-    ['Customer Mappings', data?.customerMappings, 'link'],
-    ['Supplier Mappings', data?.supplierMappings, 'link'],
+  const { data, error, loading } = useApi<DashboardSummary>('/dashboard/summary')
+  const metrics = [
+    { label: 'Total Items', value: data?.items, icon: 'items', to: '/items' },
+    { label: 'Total Customers', value: data?.customers, icon: 'customers', to: '/customers' },
+    { label: 'Total Suppliers', value: data?.suppliers, icon: 'suppliers', to: '/suppliers' },
+    // Mappings are managed inside each item.
+    { label: 'Customer Mappings', value: data?.customerMappings, icon: 'link', to: '/items' },
+    { label: 'Supplier Mappings', value: data?.supplierMappings, icon: 'link', to: '/items' },
   ] as const
 
   return (
     <div className="space-y-4">
       <ErrorBanner message={error} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {counts.map(([label, value, icon]) => (
-          <div key={label} className="panel flex items-start justify-between gap-2 p-4">
-            <div>
-              <p className="text-xs font-medium text-slate-500">{label}</p>
-              <p className="mt-1.5 text-3xl font-semibold text-navy tabular-nums" data-testid={label}>
-                {value ?? (error ? '—' : '…')}
-              </p>
-            </div>
-            <span className="rounded bg-slate-100 p-2 text-brand"><Icon name={icon} className="size-5" /></span>
-          </div>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+        {metrics.map((m) => (
+          <Link key={m.label} to={m.to} className="panel p-4 transition-colors hover:border-brand/50">
+            <span className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted">
+              {m.label}
+              <Icon name={m.icon} className="size-[18px] text-brand" />
+            </span>
+            <span className="mt-3 block text-[32px] leading-9 font-semibold tracking-tight text-midnight tabular-nums"
+              data-testid={m.label}>
+              {m.value ?? (error ? '—' : '…')}
+            </span>
+          </Link>
         ))}
       </div>
-      <section className="panel">
-        <h2 className="panel-title">Quick Actions</h2>
-        <div className="flex flex-wrap gap-2 p-4">
+      <section className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <h2 className="panel-title">Quick actions</h2>
+        <div className="flex flex-wrap gap-2">
           {masters.map((m) => (
-            <Link key={m.route} className="btn btn-primary" to={`/${m.route}/new`}>+ New {m.singular}</Link>
+            <Link key={m.route} className="btn btn-sm" to={`/${m.route}/new`}>+ New {m.singular}</Link>
           ))}
         </div>
       </section>
-      <section className="panel overflow-x-auto">
-        <h2 className="panel-title">Recent Items</h2>
-        <table className="w-full">
-          <thead>
-            <tr><th className="th">Item Code</th><th className="th">Item Name</th><th className="th">Entered</th></tr>
-          </thead>
-          <tbody>
-            {data?.recentItems.length === 0 && (
-              <tr><td className="td text-center text-slate-500" colSpan={3}>No items yet.</td></tr>
-            )}
-            {data?.recentItems.map((item) => (
-              <tr key={item.id} className="tr">
-                <td className="td"><Link className="font-medium text-brand hover:underline" to={`/items/${item.id}`}>{item.itemCode}</Link></td>
-                <td className="td">{item.itemName}</td>
-                <td className="td">{new Date(item.systemEntryDate).toLocaleString()}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <section className="panel overflow-hidden">
+        <div className="panel-header">
+          <h2 className="panel-title">Recent items</h2>
+          <Link className="text-[13px] font-medium text-brand-hover hover:underline" to="/items">View all</Link>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr><th className="th px-4">Item Code</th><th className="th">Item Name</th><th className="th px-4 text-right">Entered</th></tr>
+            </thead>
+            <tbody>
+              {loading && <tr><td className="td py-6 text-center" colSpan={3}><Loading /></td></tr>}
+              {data?.recentItems.length === 0 && (
+                <tr><td className="td" colSpan={3}><EmptyState icon="items" title="No items yet." /></td></tr>
+              )}
+              {data?.recentItems.map((item) => (
+                <tr key={item.id} className="tr">
+                  <td className="td px-4"><Link className="font-medium text-brand-hover hover:underline" to={`/items/${item.id}`}>{item.itemCode}</Link></td>
+                  <td className="td">{item.itemName}</td>
+                  <td className="td px-4 text-right text-muted tabular-nums">{new Date(item.systemEntryDate).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   )

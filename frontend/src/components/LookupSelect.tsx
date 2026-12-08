@@ -45,7 +45,7 @@ export function LookupSelect({ id, type, label, value, parentId, parentLabel, re
 
   return (
     <>
-      <div className="flex gap-1">
+      <div className="flex gap-2">
         <select
           id={id}
           className="input"
@@ -57,12 +57,12 @@ export function LookupSelect({ id, type, label, value, parentId, parentLabel, re
           {data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
         {!readOnly && (
-          <button type="button" className="btn px-2" aria-label={`Add ${label}`} title={`Add ${label}`}
+          <button type="button" className="btn w-9 shrink-0 px-0 text-base text-muted" aria-label={`Add ${label}`} title={`Add ${label}`}
             disabled={blocked} onClick={() => setDraft('')}>+</button>
         )}
       </div>
       {draft !== null && !blocked && (
-        <div className="mt-1 flex gap-1">
+        <div className="mt-2 flex gap-2">
           <input
             autoFocus
             className="input"
@@ -79,10 +79,10 @@ export function LookupSelect({ id, type, label, value, parentId, parentLabel, re
             }}
           />
           <button type="button" className="btn btn-primary" onClick={() => void add()}>Add</button>
-          <button type="button" className="btn" onClick={close}>×</button>
+          <button type="button" className="btn w-9 shrink-0 px-0" aria-label="Cancel adding" onClick={close}>×</button>
         </div>
       )}
-      {(addError || error) && <p className="mt-1 text-xs text-red-700">{addError || error}</p>}
+      {(addError || error) && <p role="alert" className="mt-1 text-xs text-danger">{addError || error}</p>}
     </>
   )
 }

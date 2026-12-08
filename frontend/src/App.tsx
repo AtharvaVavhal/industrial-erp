@@ -1,6 +1,7 @@
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { version } from '../package.json'
 import { Icon } from './components/Icon'
-import { masters } from './masters'
+import { masters, type Master } from './masters'
 import { Dashboard } from './pages/Dashboard'
 import { MasterForm } from './pages/MasterForm'
 import { MasterList } from './pages/MasterList'
@@ -10,46 +11,51 @@ const nav = [
   ...masters.map((m) => ({ path: `/${m.route}`, title: m.title, icon: m.route })),
 ]
 
-/** Page title and breadcrumb trail derived from the URL. */
-function PageHeader() {
+const descriptions: Record<Master['route'], string> = {
+  items: 'Items with their tax, pricing and customer and supplier mappings.',
+  customers: 'Customer records with address, contact and tax details.',
+  suppliers: 'Supplier records with address, contact and tax details.',
+}
+
+/** Breadcrumbs, title, description and primary action, all derived from the URL. */
+function usePage() {
   const { pathname } = useLocation()
   const [route, id, action] = pathname.split('/').filter(Boolean)
   const master = masters.find((m) => m.route === route)
-  const crumbs: { label: string; to?: string }[] = [{ label: 'Dashboard', to: '/' }]
-  let title = route ? 'Page not found' : 'Dashboard'
 
-  if (master) {
-    const step = !id ? '' : id === 'new' ? 'New' : action === 'edit' ? 'Edit' : 'View'
-    title = step ? `${step} ${master.singular}` : master.title
-    crumbs.push({ label: master.title, to: step ? `/${master.route}` : undefined })
-    if (step) crumbs.push({ label: step })
+  if (!master) {
+    const title = route ? 'Page not found' : 'Dashboard'
+    const description = route ? '' : 'Live totals from your master data.'
+    return { title, description, crumbs: [{ label: title }] as { label: string; to?: string }[] }
   }
 
-  return (
-    <header className="border-b border-slate-200 bg-white px-4 py-3 md:px-5">
-      <nav aria-label="Breadcrumb">
-        <ol className="flex gap-1.5 text-xs text-slate-500">
-          {(route ? crumbs : [{ label: 'Home' }]).map((c, i) => (
-            <li key={c.label} className="flex gap-1.5">
-              {i > 0 && <span aria-hidden="true" className="text-slate-300">/</span>}
-              {c.to ? <Link className="hover:text-brand hover:underline" to={c.to}>{c.label}</Link> : <span>{c.label}</span>}
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <h1 className="mt-0.5 text-lg font-semibold text-navy">{title}</h1>
-    </header>
-  )
+  const step = !id ? '' : id === 'new' ? 'New' : action === 'edit' ? 'Edit' : 'View'
+  return {
+    title: step ? `${step} ${master.singular}` : master.title,
+    description: step === '' ? descriptions[master.route]
+      : step === 'New' ? 'Fields marked * are required.'
+      : step === 'Edit' ? 'Update the record, then save your changes.'
+      : 'Read-only view of this record.',
+    crumbs: [
+      { label: 'Dashboard', to: '/' },
+      { label: master.title, to: step ? `/${master.route}` : undefined },
+      ...(step ? [{ label: step }] : []),
+    ],
+    addTo: step ? undefined : { to: `/${master.route}/new`, label: `+ Add ${master.singular}` },
+  }
 }
 
-export default function App() {
+function Sidebar() {
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-slate-900 md:flex-row">
-      <aside className="shrink-0 bg-navy p-3 text-slate-300 md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto">
-        <p className="mb-3 border-b border-white/10 px-3 pt-1 pb-3 font-semibold tracking-wide text-white">
-          Industrial ERP
-          <span className="block text-xs font-normal tracking-normal text-slate-400">Master Management</span>
-        </p>
+    <aside className="flex shrink-0 flex-col border-line bg-surface max-md:border-b md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto md:border-r">
+      <div className="flex h-14 items-center gap-2.5 border-b border-line px-4">
+        <span aria-hidden="true" className="grid size-7 place-items-center rounded-md bg-midnight">
+          <span className="size-2.5 rounded-[3px] bg-brand" />
+        </span>
+        <span className="text-[15px] font-semibold tracking-tight text-midnight">Industrial ERP</span>
+      </div>
+      <div className="flex-1 p-3">
+        <p className="px-2 pb-2 text-[11px] font-semibold tracking-wider text-muted uppercase">Workspace</p>
         <nav aria-label="Main" className="flex flex-wrap gap-1 md:flex-col">
           {nav.map((n) => (
             <NavLink
@@ -57,18 +63,51 @@ export default function App() {
               to={n.path}
               end={n.path === '/'}
               className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded px-3 py-2 text-sm ${isActive ? 'bg-brand font-medium text-white' : 'hover:bg-white/10 hover:text-white'}`
+                `flex h-9 items-center gap-2.5 rounded-md px-2 text-sm font-medium transition-colors ${isActive ? 'bg-brand-soft text-brand-hover' : 'text-muted hover:bg-canvas hover:text-ink'}`
               }
             >
-              <Icon name={n.icon} />
+              <Icon name={n.icon} className="size-[18px]" />
               {n.title}
             </NavLink>
           ))}
         </nav>
-      </aside>
+      </div>
+      <footer className="border-t border-line px-4 py-3 text-xs text-muted max-md:hidden">
+        Master Management · v{version}
+      </footer>
+    </aside>
+  )
+}
+
+export default function App() {
+  const page = usePage()
+
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader />
-        <main className="flex-1 p-4 md:p-5">
+        <header className="flex h-14 items-center border-b border-line bg-surface px-6">
+          <nav aria-label="Breadcrumb">
+            <ol className="flex gap-2 text-[13px] text-muted">
+              {page.crumbs.map((c, i) => (
+                <li key={c.label} className="flex gap-2">
+                  {i > 0 && <span aria-hidden="true" className="text-line">/</span>}
+                  {c.to
+                    ? <Link className="hover:text-brand-hover" to={c.to}>{c.label}</Link>
+                    : <span aria-current="page" className="font-medium text-ink">{c.label}</span>}
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-5">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-midnight">{page.title}</h1>
+              {page.description && <p className="mt-1 text-sm text-muted">{page.description}</p>}
+            </div>
+            {page.addTo && <Link className="btn btn-primary" to={page.addTo.to}>{page.addTo.label}</Link>}
+          </div>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             {masters.flatMap((m) => [
@@ -80,7 +119,7 @@ export default function App() {
               <Route key={`${m.route}-edit`} path={`/${m.route}/:id/edit`}
                 element={<MasterForm key={`${m.route}-edit`} master={m} mode="edit" />} />,
             ])}
-            <Route path="*" element={<p className="text-sm">Page not found.</p>} />
+            <Route path="*" element={<p className="text-sm text-muted">There is nothing at this address.</p>} />
           </Routes>
         </main>
       </div>

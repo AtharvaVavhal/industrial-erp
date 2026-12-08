@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api, type MasterRecord, type Page } from '../api'
-import { ConfirmDelete, ErrorBanner } from '../components/ui'
+import { Icon } from '../components/Icon'
+import { ConfirmDelete, EmptyState, ErrorBanner, Loading } from '../components/ui'
 import type { Master } from '../masters'
 import { useApi } from '../useApi'
 
@@ -44,60 +45,84 @@ export function MasterList({ master }: { master: Master }) {
 
   return (
     <div className="space-y-3">
-      {notice && <div className="rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</div>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <input
-          type="search"
-          className="input max-w-xs"
-          aria-label="Search"
-          placeholder="Search by code or name"
-          value={q}
-          onChange={(e) => go(e.target.value, 0)}
-        />
-        <Link className="btn btn-primary" to={`/${master.route}/new`}>+ Add {master.singular}</Link>
-      </div>
-      <ErrorBanner message={error} />
-      <div className="panel overflow-x-auto">
-        <table className="w-full">
-          <thead>
-            <tr>
-              {master.columns.map((c) => <th key={c.name} className="th">{c.label}</th>)}
-              <th className="th w-44 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(loading || data?.content.length === 0) && (
-              <tr>
-                <td className="td py-6 text-center text-slate-500" colSpan={master.columns.length + 1}>
-                  {loading ? 'Loading…' : q ? 'No records match your search.' : 'No records yet.'}
-                </td>
-              </tr>
-            )}
-            {data?.content.map((record) => (
-              <tr key={record.id} className="tr">
-                {master.columns.map((c) => <td key={c.name} className="td">{record[c.name] ?? '—'}</td>)}
-                <td className="td space-x-1.5 text-right whitespace-nowrap">
-                  <Link className="btn-row" to={`/${master.route}/${record.id}`}>View</Link>
-                  <Link className="btn-row" to={`/${master.route}/${record.id}/edit`}>Edit</Link>
-                  <button type="button" className="btn-row btn-row-danger"
-                    onClick={() => { setDeleteError(''); setDoomed(record) }}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {data && (
-        <div className="flex items-center justify-between text-sm text-slate-600">
-          <span>{data.totalElements} record(s)</span>
-          <div className="flex items-center gap-2">
-            <button type="button" className="btn" disabled={page === 0} onClick={() => go(q, page - 1)}>Previous</button>
-            <span>Page {data.totalPages === 0 ? 0 : page + 1} of {data.totalPages}</span>
-            <button type="button" className="btn" disabled={page + 1 >= data.totalPages}
-              onClick={() => go(q, page + 1)}>Next</button>
-          </div>
+      {notice && (
+        <div role="status" className="flex items-center gap-2 rounded-md border border-success/30 bg-green-50 px-3 py-2 text-[13px] text-green-800">
+          <Icon name="check" className="size-4 text-success" />
+          {notice}
         </div>
       )}
+      <ErrorBanner message={error} />
+      <div className="panel overflow-hidden">
+        <div className="panel-header">
+          <div className="relative w-full max-w-sm">
+            <Icon name="search" className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted" />
+            <input
+              type="search"
+              className="input pl-9"
+              aria-label="Search"
+              placeholder="Search by code or name"
+              value={q}
+              onChange={(e) => go(e.target.value, 0)}
+            />
+          </div>
+          {data && <span className="panel-note tabular-nums">{data.totalElements} record(s)</span>}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr>
+                {master.columns.map((c) => <th key={c.name} className="th first:pl-4">{c.label}</th>)}
+                <th className="th pr-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(loading || error || data?.content.length === 0) && (
+                <tr>
+                  <td className="td py-4 text-center" colSpan={master.columns.length + 1}>
+                    {loading ? <Loading /> : error ? (
+                      <EmptyState icon="alert" title="Could not load the list.">
+                        <button type="button" className="btn btn-sm" onClick={reload}>Try again</button>
+                      </EmptyState>
+                    ) : q ? (
+                      <EmptyState icon="search" title="No records match your search.">
+                        <button type="button" className="btn btn-sm" onClick={() => go('', 0)}>Clear search</button>
+                      </EmptyState>
+                    ) : (
+                      <EmptyState icon={master.route} title="No records yet.">
+                        <p className="panel-note">Use “Add {master.singular}” to create the first one.</p>
+                      </EmptyState>
+                    )}
+                  </td>
+                </tr>
+              )}
+              {data?.content.map((record) => (
+                <tr key={record.id} className="tr">
+                  {master.columns.map((c) => (
+                    <td key={c.name}
+                      className={`td first:pl-4 first:font-medium ${typeof record[c.name] === 'number' ? 'tabular-nums' : ''}`}>
+                      {record[c.name] ?? <span className="text-muted">—</span>}
+                    </td>
+                  ))}
+                  <td className="td pr-3 text-right whitespace-nowrap">
+                    <Link className="btn-row" to={`/${master.route}/${record.id}`}>View</Link>
+                    <Link className="btn-row" to={`/${master.route}/${record.id}/edit`}>Edit</Link>
+                    <button type="button" className="btn-row btn-row-danger"
+                      onClick={() => { setDeleteError(''); setDoomed(record) }}>Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {data && data.totalPages > 0 && (
+          <div className="flex items-center justify-end gap-3 border-t border-line px-4 py-2">
+            <span className="panel-note tabular-nums">Page {page + 1} of {data.totalPages}</span>
+            <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => go(q, page - 1)}>Previous</button>
+            <button type="button" className="btn btn-sm" disabled={page + 1 >= data.totalPages}
+              onClick={() => go(q, page + 1)}>Next</button>
+          </div>
+        )}
+      </div>
       {doomed && (
         <ConfirmDelete
           what={`${master.singular.toLowerCase()} ${doomed[master.codeField]}`}

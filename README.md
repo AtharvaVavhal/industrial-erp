@@ -113,3 +113,4 @@ The backend-unavailable and restart checks done during acceptance were one-off s
 - `docs/REQUIREMENTS.md` - field-by-field traceability to the problem statement and deviations
 - `docs/IMPLEMENTATION_PLAN.md` - API summary and phases
 - `docs/problem-statement.docx`, `docs/reference/` - original material
+- `docs/screenshots/` - current screens at 1440 px wide
