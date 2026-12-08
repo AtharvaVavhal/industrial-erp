@@ -107,3 +107,9 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
 4. **Codes** are typed by the user. Auto-numbering is not built.
 5. **One item can have both customers and suppliers.** (image9 greys out the other radio button;
    we deliberately do not copy that restriction.)
+
+## Differences from the reference screenshots
+- image7/8 show **Save** faded while the grid is empty and image9 shows it solid. We allow saving an
+  item with no mappings (all mappings can be removed). Confirm if at least one should be required.
+- One grid with a Type column holds both kinds (the original shows one kind at a time).
+- The name dropdown shows "Name (code)" because names repeat.

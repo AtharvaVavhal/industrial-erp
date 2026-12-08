@@ -1,9 +1,9 @@
-import { useState, type SubmitEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, type MasterRecord } from '../api'
 import { LookupSelect } from '../components/LookupSelect'
 import { MappingSection, type Mapping } from '../components/MappingSection'
-import { ErrorBanner } from '../components/ui'
+import { ConfirmDiscard, ErrorBanner } from '../components/ui'
 import type { Field, Master } from '../masters'
 import { useApi } from '../useApi'
 
@@ -40,6 +40,10 @@ function initialMappings(record?: MasterRecord): Mapping[] {
   ]
 }
 
+/** Order-independent, so removing and re-adding the same partner is not a change. */
+const snapshot = (values: Values, mappings: Mapping[]) =>
+  JSON.stringify([values, mappings.map((m) => `${m.type}-${m.id}`).sort()])
+
 function validate(field: Field, value: string): string | undefined {
   const v = value.trim()
   if (!v) return field.required ? `${field.label} is required.` : undefined
@@ -63,6 +67,20 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [resetCount, setResetCount] = useState(0)
+
+  const dirty = !readOnly
+    && snapshot(values, mappings) !== snapshot(initialValues(master, record), initialMappings(record))
+  const saved = useRef(false)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    dirty && !saved.current && currentLocation.pathname !== nextLocation.pathname)
+
+  // Refresh and tab close are handled by the browser's own prompt.
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   function set(name: string, value: string) {
     setValues((current) => {
@@ -125,6 +143,7 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
         record ? 'PUT' : 'POST',
         payload(),
       )
+      saved.current = true
       navigate(`/${master.route}`, {
         state: { notice: `${master.singular} ${values[master.codeField].trim()} saved.` },
       })
@@ -222,6 +241,9 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
           </>
         )}
       </div>
+      {blocker.state === 'blocked' && (
+        <ConfirmDiscard onDiscard={() => blocker.proceed()} onKeep={() => blocker.reset()} />
+      )}
     </form>
   )
 }

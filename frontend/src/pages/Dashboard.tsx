@@ -21,7 +21,7 @@ export function Dashboard() {
         {counts.map(([label, value]) => (
           <div key={label} className="panel border-t-2 border-t-sky-600 p-4">
             <p className="text-xs font-semibold text-slate-500 uppercase">{label}</p>
-            <p className="mt-1 text-2xl font-semibold" data-testid={label}>{value ?? '…'}</p>
+            <p className="mt-1 text-2xl font-semibold" data-testid={label}>{value ?? (error ? '—' : '…')}</p>
           </div>
         ))}
       </div>

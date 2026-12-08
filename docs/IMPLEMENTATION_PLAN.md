@@ -33,8 +33,5 @@ Dashboard and the three masters (list, add, view, edit, delete). Both mappings a
 Item form and saved with the item; there are no separate mapping screens (the `/api/mappings/*`
 endpoints are not used by the UI). Field lists live in `frontend/src/masters.ts`.
 
-## Phase 4 - Verification (about 15 min)
-End-to-end pass against MySQL, build and lint, Swagger review.
-
-## If time runs short
-Cut polish first (sorting, dashboard extras). Never cut either mapping or any master field.
+## Phase 4 - Acceptance (done 2026-12-08)
+Requirement comparison, unsaved-changes prompt, outage and restart checks, README.

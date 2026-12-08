@@ -28,3 +28,18 @@ export function ConfirmDelete({ what, error, busy, onConfirm, onCancel }: {
     </div>
   )
 }
+
+export function ConfirmDiscard({ onDiscard, onKeep }: { onDiscard: () => void; onKeep: () => void }) {
+  return (
+    <div className="fixed inset-0 z-10 flex items-center justify-center bg-slate-900/50 p-4">
+      <div role="dialog" aria-modal="true" aria-label="Unsaved changes" className="panel w-full max-w-md space-y-3 p-4">
+        <h2 className="font-semibold">Unsaved changes</h2>
+        <p className="text-sm">Leave this form and discard your changes?</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn" autoFocus onClick={onKeep}>Keep editing</button>
+          <button type="button" className="btn btn-danger" onClick={onDiscard}>Discard changes</button>
+        </div>
+      </div>
+    </div>
+  )
+}
