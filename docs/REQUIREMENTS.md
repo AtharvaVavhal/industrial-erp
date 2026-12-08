@@ -1,0 +1,109 @@
+# Requirements
+
+Source: `problem-statement.docx`, "Item Master OR Customer and Supplier Master Mapping".
+It contains headings, nine screenshots (`reference/image1-9.png`) and one written rule.
+
+## Modules
+1. Item Master  2. Customer Master  3. Supplier Master
+4. Item-Customer Mapping  5. Item-Supplier Mapping  6. Dashboard
+
+Modules 4 and 5 are both mandatory (project instruction; the document's title says "OR").
+The Dashboard comes from the project brief; the document does not describe it.
+
+## Mapping UI (reference/image7-9.png)
+Inside the Item Master form, section "Select Type & Add Supplier/Customer to List":
+- Radio choice: Is Supplier / Is Customer
+- "Select Code" and "Select Name" dropdowns (keep them in sync)
+- **Add** puts the selection in the grid below (the document's written rule)
+- Grid: S.No, Code, Name, Action (Delete)
+- **Save** persists the item with its mappings; **Clear** resets the form
+- Item fields visible in the screenshots: Material, Manufacturer Name (dropdown), HSN Code,
+  GST Rate (default 0), Purchase Cost (default 0), Selling Price. The top of the form is cut off.
+
+Names repeat in the reference data, so name is not unique and options must also show the code.
+Example codes: suppliers `SMSP0001`, customers `SMCX0002`.
+
+## Rules
+- Codes: required, trimmed, unique ignoring case.
+- Names: required.
+- GST rate 0-100; prices not negative.
+- A pair can be mapped once. Deleting an item removes its mappings;
+  a mapped customer or supplier cannot be deleted (API returns 409).
+
+## Field traceability
+All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
+
+### item_master (source dbo.ItemMaster)
+| Source | Column | Source | Column |
+|---|---|---|---|
+| ID | id | ItemCode | item_code |
+| ItemName | item_name | Material | material |
+| ItemType | item_type | ItemSubType | item_sub_type |
+| Color | color | UOM | uom |
+| HSNCODE | hsn_code | GSTRate | gst_rate |
+| PurchaseCost | purchase_cost | SellingPrice | selling_price |
+| Username | username | LoginBranch | login_branch |
+| SystEmentryDate | system_entry_date | RawMaterial | raw_material |
+| SubCategoryId | sub_category_id | ManufacturerId | manufacturer_id |
+| ColourId | colour_id | UnitId | unit_id |
+| UserId | user_id | BranchId | branch_id |
+| CategoryId | category_id | DrawingNo | drawing_no |
+| Specification | specification | | |
+
+### customer_master (source dbo.CustomerMaster)
+| Source | Column | Source | Column |
+|---|---|---|---|
+| Id | id | CustCode | cust_code |
+| CustName | cust_name | ContactPerson | contact_person |
+| Branch | branch | Address1 | address1 |
+| Address2 | address2 | City | city |
+| State | state | PinCode | pin_code |
+| Country | country | EmailID | email_id |
+| Telephone | telephone | Mobile | mobile |
+| Fax | fax | Website | website |
+| GSTIN | gstin | Remarks | remarks |
+| Username | username | LoginBranch | login_branch |
+| SystEmentryDate | system_entry_date | CustomerTypeId | customer_type_id |
+| CityId | city_id | StateId | state_id |
+| CountryId | country_id | BranchId | branch_id |
+| LoginUserId | login_user_id | ConsigneeId | consignee_id |
+
+### supplier_master (source dbo.SupplierMaster)
+| Source | Column | Source | Column |
+|---|---|---|---|
+| Id | id | SuppCode | supp_code |
+| SuppName | supp_name | ContactPerson | contact_person |
+| Branch | branch | Address1 | address1 |
+| Address2 | address2 | City | city |
+| State | state | PinCode | pin_code |
+| Country | country | EmailID | email_id |
+| Telephone | telephone | Mobile | mobile |
+| Fax | fax | Website | website |
+| GSTIN | gstin | Remarks | remarks |
+| Username | username | LoginBranch | login_branch |
+| SystEmentryDate | system_entry_date | supptypeid | supp_type_id |
+| CountryId | country_id | StateId | state_id |
+| CityId | city_id | BranchId | branch_id |
+| LoginUserId | login_user_id | | |
+
+## Deliberate deviations from the source (SQL Server)
+| Source | Here | Reason |
+|---|---|---|
+| ItemMaster key is (ID, ItemCode) | PK `id`, unique `item_code` | Simple FKs, same uniqueness |
+| `varchar(max)` | Bounded `VARCHAR`; `TEXT` for remarks | MySQL cannot uniquely index TEXT |
+| Codes and names nullable | `NOT NULL` | Needed to identify records |
+| SystEmentryDate nullable | Server default, `NOT NULL` | Set by the system |
+| Supplier PinCode/Telephone/Mobile `numeric(6/18/10,0)` | Digit strings with CHECK, same max length | Keeps leading zeros |
+| Supplier `*Id` columns have no FK | Foreign keys added | Referential integrity |
+
+## Assumptions to confirm
+1. **Lookup tables.** The document names FK columns but not their tables. Added: country, state, city,
+   branch, app_user, category, sub_category, manufacturer, colour, unit, customer_type,
+   supplier_type, consignee. V4 seeds India, its states/UTs and common units; the rest start empty.
+2. **Text + FK pairs** (Color/ColourId, UOM/UnitId, City/CityId, State/StateId, Country/CountryId,
+   Branch or LoginBranch/BranchId, Username/UserId or LoginUserId): both kept; the service fills
+   the text from the selected lookup.
+3. **Audit columns** (username, login branch, user ids) stay empty unless supplied, as there is no login.
+4. **Codes** are typed by the user. Auto-numbering is not built.
+5. **One item can have both customers and suppliers.** In image9 the other radio button is greyed
+   out after a row is added, which may mean the original allowed only one kind at a time.
