@@ -25,6 +25,7 @@ Package `com.industrialerp.masters`: `config`, `controller`, `service`, `reposit
 - PUT replaces all fields. For `customerIds`/`supplierIds` only: omitted keeps, `[]` clears.
 - Do not send lookup-derived text (`color`, `uom`, `city`, `state`, `country`, `username`,
   `loginBranch`) back on PUT; send the ids, or stale text survives a cleared dropdown.
+- `purchaseCost` and `sellingPrice` are returned as strings (`"4.50"`); keep them as strings.
 - Errors are problem details (`status`, `detail`, and `errors` per field on validation).
 - Lookup values can be listed and added, not edited or deleted.
 

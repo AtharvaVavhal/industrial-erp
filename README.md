@@ -14,7 +14,9 @@ Spring Boot REST API, MySQL, and a React + TypeScript front end.
 | Python 3 | only for the API smoke test | |
 | Google Chrome | only for the browser tests | |
 
-Maven does not need to be installed; `./mvnw` downloads it on first use.
+Maven does not need to be installed; `./mvnw` downloads Maven 3.10.2 on first use. The first backend
+start and `npm install` need an internet connection. MySQL must be running on port 3306 and ports
+8080 and 5173 must be free. Setup has been tested on macOS only.
 
 ## Setup (once)
 
@@ -25,7 +27,14 @@ cd frontend && npm install
 
 The script creates the `industrial_erp` database and an `erp_app` user with a random password.
 `backend/.env` is git-ignored; do not commit or share it. To configure by hand instead, copy
-`backend/.env.example` to `backend/.env`. Tables are created by Flyway when the backend first starts.
+`backend/.env.example` to `backend/.env`. If you change `SERVER_PORT`, also set
+`VITE_API_PROXY_TARGET` in `frontend/.env` (see `frontend/.env.example`).
+
+### Database migrations
+
+Nothing to run by hand: Flyway applies `backend/src/main/resources/db/migration/` when the backend
+starts. `V1`-`V3` create the tables; `V4` adds India, its 36 states and union territories, and 10 units.
+No items, customers or suppliers are created. Applied migrations must not be edited; add a new `V<n>` file.
 
 ## Start
 
@@ -53,21 +62,24 @@ Run after the backend has started at least once.
 ./scripts/demo-data.sh remove
 ```
 
-## Demonstration workflow (about 5 minutes)
+## Demonstration walkthrough (about 5 minutes)
 
-1. **Dashboard** - note the five counts, which come from the database.
-2. **Customer Master > Add Customer** - code `CUST-001`, any name; pick Country, then State.
-   Use **+** beside City to add one. Save.
-3. **Supplier Master > Add Supplier** - code `SUPP-001`, any name. Save.
-4. **Item Master > Add Item** - code `ITEM-001`, name, unit, GST and prices.
-5. In **Select Type & Add Supplier/Customer to List**: choose *Is Supplier*, pick `SUPP-001`
-   (the name follows the code), press **Add**. Choose *Is Customer*, pick `CUST-001`, **Add**.
-6. Press **Add** for the same customer again to show duplicate prevention. **Save**.
-7. Refresh the page, then **View** the item: both mappings are still there.
-8. In **Customer Master**, try to delete `CUST-001`: refused because it is mapped.
-9. **Edit** the item, remove a mapping, then click *Dashboard* without saving to show the
-   unsaved-changes prompt.
-10. To clean up, delete the item first, then the customer and supplier.
+Before you start: both servers running, demo data loaded, and no `CUST-001`, `SUPP-001` or `ITEM-001`
+records left from an earlier run.
+
+| Time | Do | Say / show |
+|---|---|---|
+| 0:00 | Open the **Dashboard** | The five counts and recent items come from the database. |
+| 0:30 | **Customer Master > Add Customer**: code `CUST-001`, a name, Country *India*, State *Maharashtra*, **+** beside City to add `Pune` (or select it if it exists). **Save** | Only code and name are mandatory; State and City depend on the choice above. |
+| 1:30 | **Supplier Master > Add Supplier**: code `SUPP-001`, a name. **Save** | Same pattern as customers. |
+| 2:00 | **Item Master > Add Item**: code `ITEM-001`, a name, Unit *Nos*, GST `18`, prices | Item fields from the original schema. |
+| 2:30 | Under **Select Type & Add Supplier/Customer to List**: *Is Supplier*, code `SUPP-001`, **Add**. Then *Is Customer*, code `CUST-001`, **Add** | The name follows the code. Pick the codes without `DEMO-`. |
+| 3:00 | Select `CUST-001` again and press **Add**, then **Save** | Duplicate mappings are refused. |
+| 3:30 | Refresh the browser, then **View** `ITEM-001` | Both mappings were stored. |
+| 4:00 | **Customer Master**: **Delete** `CUST-001`, confirm, then **Cancel** | A mapped customer cannot be deleted. |
+| 4:30 | **Edit** `ITEM-001`, **Delete** one mapping, click **Dashboard**, **Discard changes** | Unsaved changes are protected. |
+
+Afterwards delete `ITEM-001` first, then `CUST-001` and `SUPP-001`. A city added with **+** stays.
 
 ## Checks
 
@@ -79,8 +91,8 @@ cd frontend && npm run build && npm run lint
 
 ### Browser end-to-end tests
 
-`e2e/e2e.mjs` drives the real application in headless Chrome (25 scenarios: masters, both mappings,
-search and pagination, unsaved-changes prompt, every inline **+** button).
+`e2e/e2e.mjs` drives the real application in headless Chrome (27 scenarios: masters, both mappings,
+search and pagination, unsaved-changes prompt, every inline **+** button, exact money values, validation).
 
 Dependencies: `playwright-core` (installed in `e2e/` only, not part of the app), an installed
 Google Chrome (no browser is downloaded), the `mysql` client and `backend/.env` for clean-up.
@@ -105,12 +117,20 @@ The backend-unavailable and restart checks done during acceptance were one-off s
   once, even if the form is then cancelled.
 - Mappings are viewed and changed through each item; there is no separate mapping screen.
 - If two people edit the same record, the last save wins.
+- GSTIN, HSN, fax and website are free text; customer PIN, telephone and mobile are too. Supplier PIN,
+  telephone and mobile accept digits only, with a maximum length and no minimum.
+- Amount fields reject `1.`, `.5` and thousands separators. Text beyond a field's limit is cut off while typing.
+- Direct API calls only: a non-numeric amount returns a generic 400, unknown properties are ignored, and
+  free-text city, state, country, user or login branch is accepted without an id.
+- Direct SQL only: blank names and mismatched category or city/state pairs are not blocked by the database.
 - The `/api` proxy belongs to the Vite development server. Serving `frontend/dist` elsewhere
   needs the same forwarding.
 
 ## Documents
 
+- `docs/HANDOVER.md` - handover checklist, status and open questions
 - `docs/REQUIREMENTS.md` - field-by-field traceability to the problem statement and deviations
+- `docs/VALIDATION_AUDIT.md` - validation rules per field and test evidence
 - `docs/IMPLEMENTATION_PLAN.md` - API summary and phases
 - `docs/problem-statement.docx`, `docs/reference/` - original material
 - `docs/screenshots/` - current screens at 1440 px wide
