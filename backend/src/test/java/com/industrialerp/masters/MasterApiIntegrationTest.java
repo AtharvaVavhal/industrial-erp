@@ -1,0 +1,210 @@
+package com.industrialerp.masters;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Runs against the configured MySQL database with real commits, so rollback behaviour is genuine.
+ * Every row it creates carries a per-run "ZZT-" code and is removed afterwards.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class MasterApiIntegrationTest {
+
+    private final String run = "ZZT-" + UUID.randomUUID().toString().substring(0, 8);
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @AfterEach
+    void cleanUp() {
+        String like = run + "%";
+        jdbc.sql("delete from item_master where item_code like ?").param(like).update();
+        jdbc.sql("delete from customer_master where cust_code like ?").param(like).update();
+        jdbc.sql("delete from supplier_master where supp_code like ?").param(like).update();
+        jdbc.sql("delete from sub_category where name like ?").param(like).update();
+        jdbc.sql("delete from category where name like ?").param(like).update();
+        jdbc.sql("delete from branch where name like ?").param(like).update();
+    }
+
+    @Test
+    void itemSavesWithBothMappingsAndUpdatesThem() throws Exception {
+        int customer = customer("C1");
+        int supplier = supplier("S1");
+        int item = id(post("/api/items", """
+                {"itemCode":"%s-I1","itemName":"Bolt","gstRate":18,"customerIds":[%d],"supplierIds":[%d]}
+                """.formatted(run, customer, supplier))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customers[0].id").value(customer))
+                .andExpect(jsonPath("$.suppliers[0].id").value(supplier)));
+
+        // Omitted list stays as it was; an empty list clears.
+        put("/api/items/" + item, """
+                {"itemCode":"%s-I1","itemName":"Bolt M8","customerIds":[]}
+                """.formatted(run))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemName").value("Bolt M8"))
+                .andExpect(jsonPath("$.customers").isEmpty())
+                .andExpect(jsonPath("$.suppliers[0].id").value(supplier));
+
+        mvc.perform(delete("/api/items/" + item)).andExpect(status().isNoContent());
+        assertThat(count("select count(*) from item_supplier_mapping where item_id = " + item)).isZero();
+    }
+
+    @Test
+    void failedMappingRollsBackTheItem() throws Exception {
+        post("/api/items", """
+                {"itemCode":"%s-I2","itemName":"Nut","customerIds":[%d],"supplierIds":[999999999]}
+                """.formatted(run, customer("C2"))).andExpect(status().isBadRequest());
+
+        assertThat(count("select count(*) from item_master where item_code = '" + run + "-I2'")).isZero();
+    }
+
+    @Test
+    void duplicatesAreRejected() throws Exception {
+        int customer = customer("C3");
+        int supplier = supplier("S3");
+        int item = id(post("/api/items", """
+                {"itemCode":"%s-I3","itemName":"Washer"}
+                """.formatted(run)).andExpect(status().isCreated()));
+
+        post("/api/items", """
+                {"itemCode":"  %s-i3 ","itemName":"Same code, other case"}
+                """.formatted(run)).andExpect(status().isConflict());
+        post("/api/customers", """
+                {"custCode":"%s-C3","custName":"Again"}
+                """.formatted(run)).andExpect(status().isConflict());
+        post("/api/suppliers", """
+                {"suppCode":"%s-S3","suppName":"Again"}
+                """.formatted(run)).andExpect(status().isConflict());
+
+        String customerPair = "{\"itemId\":%d,\"customerId\":%d}".formatted(item, customer);
+        post("/api/mappings/customers", customerPair).andExpect(status().isCreated());
+        post("/api/mappings/customers", customerPair).andExpect(status().isConflict());
+        String supplierPair = "{\"itemId\":%d,\"supplierId\":%d}".formatted(item, supplier);
+        post("/api/mappings/suppliers", supplierPair).andExpect(status().isCreated());
+        post("/api/mappings/suppliers", supplierPair).andExpect(status().isConflict());
+
+        put("/api/items/" + item, """
+                {"itemCode":"%s-I3","itemName":"Washer","customerIds":[%d,%d]}
+                """.formatted(run, customer, customer)).andExpect(status().isConflict());
+
+        mvc.perform(delete("/api/customers/" + customer)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/suppliers/" + supplier)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void invalidInputIsReported() throws Exception {
+        post("/api/items", "{\"itemCode\":\"   \",\"gstRate\":101,\"sellingPrice\":-1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.itemCode").exists())
+                .andExpect(jsonPath("$.errors.itemName").exists())
+                .andExpect(jsonPath("$.errors.gstRate").exists())
+                .andExpect(jsonPath("$.errors.sellingPrice").exists());
+        post("/api/suppliers", """
+                {"suppCode":"%s-S4","suppName":"x","mobile":"12ab","emailId":"nope"}
+                """.formatted(run))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.mobile").exists())
+                .andExpect(jsonPath("$.errors.emailId").exists());
+        post("/api/items", """
+                {"itemCode":"%s-I4","itemName":"x","unitId":999999999}
+                """.formatted(run)).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/items/999999999")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/lookups/nonsense")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/items/abc")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void lookupsCanBeAddedAndRespectTheirHierarchy() throws Exception {
+        int category = id(post("/api/lookups/categories", "{\"name\":\"%s-A\"}".formatted(run))
+                .andExpect(status().isCreated()));
+        int other = id(post("/api/lookups/categories", "{\"name\":\"%s-B\"}".formatted(run))
+                .andExpect(status().isCreated()));
+        int sub = id(post("/api/lookups/sub-categories",
+                "{\"name\":\"%s-sub\",\"parentId\":%d}".formatted(run, category))
+                .andExpect(status().isCreated()));
+
+        post("/api/lookups/categories", "{\"name\":\"%s-A\"}".formatted(run)).andExpect(status().isConflict());
+        post("/api/lookups/sub-categories", "{\"name\":\"x\"}").andExpect(status().isBadRequest());
+        post("/api/items", """
+                {"itemCode":"%s-I6","itemName":"x","categoryId":%d,"subCategoryId":%d}
+                """.formatted(run, other, sub)).andExpect(status().isBadRequest());
+        post("/api/items", """
+                {"itemCode":"%s-I7","itemName":"x","subCategoryId":%d}
+                """.formatted(run, sub))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoryId").value(category));
+    }
+
+    @Test
+    void lookupNamesFillTextColumns() throws Exception {
+        int state = jdbc.sql("select id from state where name = 'Maharashtra'").query(Integer.class).single();
+        post("/api/customers", """
+                {"custCode":"%s-C5","custName":"Lookup","stateId":%d,"remarks":"long text","pinCode":"001234"}
+                """.formatted(run, state))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("Maharashtra"))
+                .andExpect(jsonPath("$.country").value("India"))
+                .andExpect(jsonPath("$.countryId").isNumber())
+                .andExpect(jsonPath("$.pinCode").value("001234"))
+                .andExpect(jsonPath("$.systemEntryDate").exists());
+    }
+
+    @Test
+    void typedBranchTextIsNotOverwritten() throws Exception {
+        int branch = id(post("/api/lookups/branches", "{\"name\":\"%s-HQ\"}".formatted(run))
+                .andExpect(status().isCreated()));
+        post("/api/customers", """
+                {"custCode":"%s-C8","custName":"x","branch":"Pune Plant","branchId":%d}
+                """.formatted(run, branch))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.branch").value("Pune Plant"))
+                .andExpect(jsonPath("$.loginBranch").value(run + "-HQ"));
+    }
+
+    private int customer(String suffix) throws Exception {
+        return id(post("/api/customers", "{\"custCode\":\"%s-%s\",\"custName\":\"Cust\"}".formatted(run, suffix))
+                .andExpect(status().isCreated()));
+    }
+
+    private int supplier(String suffix) throws Exception {
+        return id(post("/api/suppliers", "{\"suppCode\":\"%s-%s\",\"suppName\":\"Supp\"}".formatted(run, suffix))
+                .andExpect(status().isCreated()));
+    }
+
+    private ResultActions post(String url, String body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions put(String url, String body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static int id(ResultActions result) throws Exception {
+        return JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private long count(String sql) {
+        return jdbc.sql(sql).query(Long.class).single();
+    }
+}

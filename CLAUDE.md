@@ -26,6 +26,8 @@ Requirements: `docs/REQUIREMENTS.md`. Plan and API: `docs/IMPLEMENTATION_PLAN.md
 ## Commands
 - DB setup (once, interactive terminal): `./scripts/setup-db.sh`
 - Backend: `cd backend && ./mvnw spring-boot:run` -> http://localhost:8080/swagger-ui.html
-- Backend tests (need the DB): `cd backend && ./mvnw test`
+- Backend tests (use the configured DB, remove their own `ZZT-` rows): `cd backend && ./mvnw test`
+- Live API check (backend running): `python3 scripts/smoke-test.py`
+- Optional demo data: `scripts/demo-data.sh load` / `scripts/demo-data.sh remove`
 - Frontend: `cd frontend && npm run dev` -> http://localhost:5173 (`/api` proxies to :8080)
 - Frontend checks: `npm run build && npm run lint`

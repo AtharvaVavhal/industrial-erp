@@ -96,14 +96,14 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
 | Supplier PinCode/Telephone/Mobile `numeric(6/18/10,0)` | Digit strings with CHECK, same max length | Keeps leading zeros |
 | Supplier `*Id` columns have no FK | Foreign keys added | Referential integrity |
 
-## Assumptions to confirm
+## Assumptions and decisions (1, 4 and 5 confirmed 2026-12-08)
 1. **Lookup tables.** The document names FK columns but not their tables. Added: country, state, city,
    branch, app_user, category, sub_category, manufacturer, colour, unit, customer_type,
    supplier_type, consignee. V4 seeds India, its states/UTs and common units; the rest start empty.
 2. **Text + FK pairs** (Color/ColourId, UOM/UnitId, City/CityId, State/StateId, Country/CountryId,
    Branch or LoginBranch/BranchId, Username/UserId or LoginUserId): both kept; the service fills
-   the text from the selected lookup.
+   the text from the selected lookup. Exception: a typed customer/supplier `Branch` is kept.
 3. **Audit columns** (username, login branch, user ids) stay empty unless supplied, as there is no login.
 4. **Codes** are typed by the user. Auto-numbering is not built.
-5. **One item can have both customers and suppliers.** In image9 the other radio button is greyed
-   out after a row is added, which may mean the original allowed only one kind at a time.
+5. **One item can have both customers and suppliers.** (image9 greys out the other radio button;
+   we deliberately do not copy that restriction.)

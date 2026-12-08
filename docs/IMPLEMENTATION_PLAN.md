@@ -3,18 +3,9 @@
 ## Phase 1 - Foundation (done 2026-12-08)
 Scaffolds, schema (Flyway V1-V4), environment config, documents, compile verification.
 
-## Phase 2 - Backend (about 45 min)
+## Phase 2 - Backend (done 2026-12-08)
 Package `com.industrialerp.masters`: `config`, `controller`, `service`, `repository`, `entity`,
 `dto`, `mapper`, `exception`.
-
-| Order | Work |
-|---|---|
-| 1 | Exception handling: 400 validation, 404 not found, 409 duplicate or in use |
-| 2 | Lookup entities and API |
-| 3 | Customer and Supplier CRUD |
-| 4 | Item CRUD with mappings saved in one transaction |
-| 5 | Mapping and dashboard endpoints |
-| 6 | Integration tests: duplicate code, duplicate mapping, rollback, delete in use |
 
 ### API
 | Method and path | Purpose |
@@ -25,7 +16,17 @@ Package `com.industrialerp.masters`: `config`, `controller`, `service`, `reposit
 | GET, POST `/api/items`; GET, PUT, DELETE `/api/items/{id}` | Item master; body carries `customerIds`, `supplierIds` |
 | GET, POST `/api/mappings/customers`; DELETE `/api/mappings/customers/{id}` | Item-customer mapping |
 | GET, POST `/api/mappings/suppliers`; DELETE `/api/mappings/suppliers/{id}` | Item-supplier mapping |
+| GET `/api/items/options`, `/api/customers/options`, `/api/suppliers/options` | id, code, name for dropdowns |
 | GET `/api/dashboard/summary` | Counts and recent entries from the database |
+
+### Contract notes for the frontend
+- Lists take `q`, `page`, `size` (max 100) and return `content, page, size, totalElements, totalPages`.
+- Item list rows have `customers`/`suppliers` = null; fetch `/api/items/{id}` for the grid rows.
+- PUT replaces all fields. For `customerIds`/`supplierIds` only: omitted keeps, `[]` clears.
+- Do not send lookup-derived text (`color`, `uom`, `city`, `state`, `country`, `username`,
+  `loginBranch`) back on PUT; send the ids, or stale text survives a cleared dropdown.
+- Errors are problem details (`status`, `detail`, and `errors` per field on validation).
+- Lookup values can be listed and added, not edited or deleted.
 
 ## Phase 3 - Frontend (about 45 min)
 API client and shared table/form components; Customer and Supplier screens; Item form with the
