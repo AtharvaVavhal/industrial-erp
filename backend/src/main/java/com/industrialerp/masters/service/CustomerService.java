@@ -75,8 +75,9 @@ public class CustomerService {
     }
 
     private CustomerResponse save(CustomerRequest request, Customer customer) {
+        var previous = PartyLookups.Previous.of(customer);
         RequestMapper.apply(request, customer);
-        partyLookups.apply(customer);
+        partyLookups.apply(customer, previous);
         lookups.resolve(LookupType.CUSTOMER_TYPES, customer.getCustomerTypeId());
         lookups.resolve(LookupType.CONSIGNEES, customer.getConsigneeId());
         return CustomerResponse.from(customers.saveAndFlush(customer));

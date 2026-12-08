@@ -71,7 +71,7 @@ async function addMapping(type, id) {
   await page.getByLabel(`Is ${type}`).check()
   await codeSelect().locator(`option[value="${id}"]`).waitFor({ state: 'attached' })
   await codeSelect().selectOption(String(id))
-  await button('Add Mapping').click()
+  await button('Add').click()
 }
 async function confirmDelete(code) {
   await row(code).getByRole('button', { name: 'Delete' }).click()
@@ -178,7 +178,7 @@ await step('Mapping: add both types, block duplicate, remove, nothing saved yet'
   await addMapping('Supplier', suppId)
   await see('is already in the list')
   check(await mapRows().count() === 2, 'duplicate row added')
-  await button(`Remove ${CUST}`).click()
+  await button(`Delete ${CUST}`).click()
   check(await mapRows().count() === 1, 'row not removed')
   await addMapping('Customer', custId)
   check(!(await find('items', ITEM)), 'item persisted before Save')
@@ -203,7 +203,7 @@ await step('Item: edit loads existing mappings; Cancel discards changes', async 
   await mapRows().filter({ hasText: SUPP }).waitFor()
   check(await mapRows().count() === 2, 'existing mappings not loaded')
   await page.locator('#itemName').fill('SHOULD NOT SAVE')
-  await button(`Remove ${SUPP}`).click()
+  await button(`Delete ${SUPP}`).click()
   await link('Cancel').click()
   await discard()
   await row(ITEM).waitFor()
@@ -215,14 +215,14 @@ await step('Item: Clear restores the loaded values and mappings', async () => {
   await goto(`/items/${itemId}/edit`)
   await mapRows().filter({ hasText: SUPP }).waitFor()
   await page.locator('#itemName').fill('Changed')
-  await button(`Remove ${SUPP}`).click()
+  await button(`Delete ${SUPP}`).click()
   await button('Clear').click()
   check(await page.locator('#itemName').inputValue() === 'E2E Item' && await mapRows().count() === 2, 'not restored')
 })
 
 await step('Item: removing all mappings sends empty arrays and persists', async () => {
-  await button(`Remove ${SUPP}`).click()
-  await button(`Remove ${CUST}`).click()
+  await button(`Delete ${SUPP}`).click()
+  await button(`Delete ${CUST}`).click()
   await page.locator('#itemName').fill('E2E Item Edited')
   const [request] = await Promise.all([page.waitForRequest((r) => r.method() === 'PUT'), save()])
   const body = request.postDataJSON()
@@ -326,7 +326,7 @@ await step('Unsaved changes: refresh triggers the browser prompt', async () => {
 await step('Unsaved changes: a mapping-only change prompts', async () => {
   const demo = (await find('items', 'DEMO-ITEM-001')).id
   await goto(`/items/${demo}/edit`)
-  await button('Remove DEMO-SUPP-001').click()
+  await button('Delete DEMO-SUPP-001').click()
   await side('Dashboard').click()
   await discard()
   await see('Quick Actions')
@@ -367,6 +367,37 @@ await step('Inline add: duplicate value shows the backend message', async () => 
   await page.getByLabel('New Unit (UOM)').fill('Nos')
   await page.getByLabel('New Unit (UOM)').press('Enter')
   await see("'Nos' already exists")
+})
+
+await step('Money: editing another field leaves large amounts exactly as stored', async () => {
+  const code = `${RUN}-M`
+  const [cost, price] = ['99999999999999.99', '999999999999999999.99']
+  const { id } = await api('/items', 'POST', { itemCode: code, itemName: 'Money', purchaseCost: cost, sellingPrice: price })
+  await goto(`/items/${id}/edit`)
+  check(await page.locator('#purchaseCost').inputValue() === cost, 'purchase cost rounded in the form')
+  check(await page.locator('#sellingPrice').inputValue() === price, 'selling price rounded in the form')
+  await page.locator('#itemName').fill('Money renamed')
+  await save()
+  await see(`Item ${code} saved.`)
+  await row(code).filter({ hasText: price }).waitFor()
+  const stored = mysql(`select concat(item_name, '|', purchase_cost, '|', selling_price) from item_master where id = ${id}`)
+  check(String(stored).includes(`Money renamed|${cost}|${price}`), `stored: ${stored}`)
+})
+
+await step('Validation: invisible mandatory text and bad email are rejected in the form', async () => {
+  await goto('/customers/new')
+  await page.locator('#custCode').fill(' ​')
+  await page.locator('#custName').fill('ㅤ')
+  await page.locator('#emailId').fill('a..b@c.com')
+  let sent = false
+  const watch = (r) => { if (r.method() === 'POST') sent = true }
+  page.on('request', watch)
+  await save()
+  await see('Customer Code is required.')
+  await see('Customer Name is required.')
+  await see('Enter a valid email address.')
+  page.off('request', watch)
+  check(!sent, 'invalid form was submitted')
 })
 
 // Clean up anything this run created.

@@ -99,7 +99,7 @@ export function MasterList({ master }: { master: Master }) {
                 <tr key={record.id} className="tr">
                   {master.columns.map((c) => (
                     <td key={c.name}
-                      className={`td first:pl-4 first:font-medium ${typeof record[c.name] === 'number' ? 'tabular-nums' : ''}`}>
+                      className={`td first:pl-4 first:font-medium ${typeof record[c.name] === 'number' || c.name === 'sellingPrice' ? 'tabular-nums' : ''}`}>
                       {record[c.name] ?? <span className="text-muted">—</span>}
                     </td>
                   ))}

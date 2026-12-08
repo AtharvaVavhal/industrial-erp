@@ -16,8 +16,9 @@ public record ItemResponse(
         String uom,
         String hsnCode,
         BigDecimal gstRate,
-        BigDecimal purchaseCost,
-        BigDecimal sellingPrice,
+        // Money is sent as text: a JSON number is rounded by JavaScript beyond about 15 digits.
+        String purchaseCost,
+        String sellingPrice,
         String username,
         String loginBranch,
         String rawMaterial,
@@ -46,8 +47,8 @@ public record ItemResponse(
                 e.getUom(),
                 e.getHsnCode(),
                 e.getGstRate(),
-                e.getPurchaseCost(),
-                e.getSellingPrice(),
+                money(e.getPurchaseCost()),
+                money(e.getSellingPrice()),
                 e.getUsername(),
                 e.getLoginBranch(),
                 e.getRawMaterial(),
@@ -63,5 +64,9 @@ public record ItemResponse(
                 e.getSystemEntryDate(),
                 customers,
                 suppliers);
+    }
+
+    private static String money(BigDecimal value) {
+        return value == null ? null : value.setScale(2).toPlainString();
     }
 }

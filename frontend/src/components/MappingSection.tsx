@@ -92,7 +92,7 @@ export function MappingSection({ rows, readOnly, onChange }: {
               </select>
             </label>
             <button type="button" className="btn btn-primary" onClick={add}
-              disabled={!options?.some((o) => String(o.id) === selected)}>Add Mapping</button>
+              disabled={!options?.some((o) => String(o.id) === selected)}>Add</button>
           </div>
           <ErrorBanner message={message || error} />
           {options?.length === 0 && (
@@ -116,7 +116,7 @@ export function MappingSection({ rows, readOnly, onChange }: {
               <tr>
                 <td className="td" colSpan={readOnly ? 4 : 5}>
                   <EmptyState icon="link" title="No mappings added yet.">
-                    {!readOnly && <p className="panel-note">Pick a code or name above, then select Add Mapping.</p>}
+                    {!readOnly && <p className="panel-note">Pick a code or name above, then select Add.</p>}
                   </EmptyState>
                 </td>
               </tr>
@@ -133,9 +133,9 @@ export function MappingSection({ rows, readOnly, onChange }: {
                 <td className="td">{row.name}</td>
                 {!readOnly && (
                   <td className="td pr-3 text-right">
-                    <button type="button" className="btn-row btn-row-danger" aria-label={`Remove ${row.code}`}
+                    <button type="button" className="btn-row btn-row-danger" aria-label={`Delete ${row.code}`}
                       onClick={() => { onChange(rows.filter((r) => r !== row)); setMessage('') }}>
-                      Remove
+                      Delete
                     </button>
                   </td>
                 )}

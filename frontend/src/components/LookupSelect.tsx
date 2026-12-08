@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type Lookup } from '../api'
 import { useApi } from '../useApi'
+import { clean } from '../validation'
 
 /** Dropdown fed by /api/lookups/{type}, with an inline "add missing value" control. */
 export function LookupSelect({ id, type, label, value, parentId, parentLabel, readOnly, onChange }: {
@@ -23,7 +24,7 @@ export function LookupSelect({ id, type, label, value, parentId, parentLabel, re
   const [addError, setAddError] = useState('')
 
   async function add() {
-    if (!draft?.trim()) return
+    if (!draft || !clean(draft)) return
     try {
       const created = await api<Lookup>(`/lookups/${type}`, 'POST', {
         name: draft,

@@ -180,6 +180,98 @@ class MasterApiIntegrationTest {
                 .andExpect(jsonPath("$.loginBranch").value(run + "-HQ"));
     }
 
+    @Test
+    void moneyKeepsEveryDigit() throws Exception {
+        int item = id(post("/api/items", """
+                {"itemCode":"%s-I8","itemName":"x","purchaseCost":99999999999999.99,"sellingPrice":"999999999999999999.99"}
+                """.formatted(run))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.purchaseCost").value("99999999999999.99"))
+                .andExpect(jsonPath("$.sellingPrice").value("999999999999999999.99")));
+        mvc.perform(get("/api/items/" + item))
+                .andExpect(jsonPath("$.purchaseCost").value("99999999999999.99"))
+                .andExpect(jsonPath("$.sellingPrice").value("999999999999999999.99"));
+        post("/api/items", """
+                {"itemCode":"%s-I9","itemName":"x","purchaseCost":"1000000000000000000","sellingPrice":"1.001"}
+                """.formatted(run))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.purchaseCost").exists())
+                .andExpect(jsonPath("$.errors.sellingPrice").exists());
+    }
+
+    @Test
+    void invisibleTextIsBlankButUnicodeTextIsKept() throws Exception {
+        for (String invisible : new String[] {"\\u00a0", "\\u200b", "\\u2007\\u3000", "\\ufeff", "\\u3164"}) {
+            post("/api/items", "{\"itemCode\":\"%s\",\"itemName\":\"%s\"}".formatted(invisible, invisible))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.itemCode").exists())
+                    .andExpect(jsonPath("$.errors.itemName").exists());
+        }
+        post("/api/items", """
+                {"itemCode":"\\u00a0%s-U ","itemName":"\\u0915\\u094d\\u200d Caf\\u00e9\\u00a0M8","material":"\\u200b"}
+                """.formatted(run))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.itemCode").value(run + "-U"))
+                .andExpect(jsonPath("$.itemName").value("क्‍ Café M8"))
+                .andExpect(jsonPath("$.material").doesNotExist());
+    }
+
+    @Test
+    void emailRuleMatchesTheForm() throws Exception {
+        int n = 0;
+        for (String bad : new String[] {"plain", "a@", "a b@c.com", "a..b@c.com", ".a@c.com", "a(1)@c.com",
+                "a@-b.com", "a@b.com."}) {
+            post("/api/customers", "{\"custCode\":\"%s-E%d\",\"custName\":\"x\",\"emailId\":\"%s\"}".formatted(run, n++, bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.emailId").value("must be a valid email address"));
+        }
+        for (String good : new String[] {"a@b.com", "a.b+c@d-e.co.in", "a@b", ""}) {
+            post("/api/suppliers", "{\"suppCode\":\"%s-E%d\",\"suppName\":\"x\",\"emailId\":\"%s\"}".formatted(run, n++, good))
+                    .andExpect(status().isCreated());
+        }
+    }
+
+    @Test
+    void autoFilledBranchFollowsLoginBranchAndTypedBranchStays() throws Exception {
+        int first = id(post("/api/lookups/branches", "{\"name\":\"%s-B1\"}".formatted(run)));
+        int second = id(post("/api/lookups/branches", "{\"name\":\"%s-B2\"}".formatted(run)));
+        String body = "{\"custCode\":\"%s-C9\",\"custName\":\"x\",\"branch\":%s,\"branchId\":%s}";
+        int customer = id(post("/api/customers", body.formatted(run, null, first))
+                .andExpect(jsonPath("$.branch").value(run + "-B1")));
+        String url = "/api/customers/" + customer;
+
+        put(url, body.formatted(run, quoted(run + "-B1"), second))
+                .andExpect(jsonPath("$.branch").value(run + "-B2"));
+        put(url, body.formatted(run, quoted(run + "-B2"), null))
+                .andExpect(jsonPath("$.branch").doesNotExist())
+                .andExpect(jsonPath("$.loginBranch").doesNotExist());
+        put(url, body.formatted(run, quoted("Pune Plant"), first))
+                .andExpect(jsonPath("$.branch").value("Pune Plant"));
+        put(url, body.formatted(run, quoted("Pune Plant"), second))
+                .andExpect(jsonPath("$.branch").value("Pune Plant"))
+                .andExpect(jsonPath("$.loginBranch").value(run + "-B2"));
+    }
+
+    @Test
+    void malformedIdsAreRejected() throws Exception {
+        for (String bad : new String[] {"1.5", "1.0", "\"1.5\"", "\"abc\"", "99999999999", "true"}) {
+            post("/api/items", "{\"itemCode\":\"%s-ID\",\"itemName\":\"x\",\"unitId\":%s}".formatted(run, bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.unitId").exists());
+        }
+        post("/api/items", "{\"itemCode\":\"%s-ID\",\"itemName\":\"x\",\"customerIds\":[1.5]}".formatted(run))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.customerIds").exists());
+        post("/api/mappings/suppliers", "{\"itemId\":1.5,\"supplierId\":1}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.itemId").exists());
+        assertThat(count("select count(*) from item_master where item_code = '" + run + "-ID'")).isZero();
+    }
+
+    private static String quoted(String value) {
+        return "\"" + value + "\"";
+    }
+
     private int customer(String suffix) throws Exception {
         return id(post("/api/customers", "{\"custCode\":\"%s-%s\",\"custName\":\"Cust\"}".formatted(run, suffix))
                 .andExpect(status().isCreated()));

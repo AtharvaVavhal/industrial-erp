@@ -6,6 +6,7 @@ import { MappingSection, type Mapping } from '../components/MappingSection'
 import { ConfirmDiscard, ErrorBanner, Loading } from '../components/ui'
 import type { Field, Master } from '../masters'
 import { useApi } from '../useApi'
+import { clean, EMAIL } from '../validation'
 
 type Values = Record<string, string>
 
@@ -45,13 +46,13 @@ const snapshot = (values: Values, mappings: Mapping[]) =>
   JSON.stringify([values, mappings.map((m) => `${m.type}-${m.id}`).sort()])
 
 function validate(field: Field, value: string): string | undefined {
-  const v = value.trim()
+  const v = clean(value)
   if (!v) return field.required ? `${field.label} is required.` : undefined
   if (field.kind === 'decimal') {
     if (!/^\d{1,18}(\.\d{1,2})?$/.test(v)) return 'Enter a positive number with up to 2 decimals.'
     if (field.max !== undefined && Number(v) > field.max) return `Must be at most ${field.max}.`
   }
-  if (field.kind === 'email' && !/^[^\s@]+@[^\s@]+$/.test(v)) return 'Enter a valid email address.'
+  if (field.kind === 'email' && !EMAIL.test(v)) return 'Enter a valid email address.'
   if (field.digits && !new RegExp(`^\\d{1,${field.digits}}$`).test(v)) return `Digits only, up to ${field.digits}.`
   return undefined
 }
@@ -108,7 +109,7 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
   function payload() {
     const body: Record<string, unknown> = {}
     for (const f of fields) {
-      const v = values[f.name].trim()
+      const v = clean(values[f.name])
       body[f.name] = v === '' ? null : f.kind === 'lookup' ? Number(v) : v
     }
     // Text columns are written by the server from the chosen lookup. Only carry over
@@ -147,7 +148,7 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
       )
       saved.current = true
       navigate(`/${master.route}`, {
-        state: { notice: `${master.singular} ${values[master.codeField].trim()} saved.` },
+        state: { notice: `${master.singular} ${clean(values[master.codeField])} saved.` },
       })
     } catch (e) {
       setSaveError((e as Error).message)

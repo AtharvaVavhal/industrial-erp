@@ -26,6 +26,13 @@ Example codes: suppliers `SMSP0001`, customers `SMCX0002`.
 ## Rules
 - Codes: required, trimmed, unique ignoring case.
 - Names: required.
+- Blank: a value made only of spaces or invisible characters (non-breaking space, zero-width space and
+  the like) counts as empty. Spaces are trimmed from both ends; other Unicode text is kept.
+- Email: optional; `name@domain` with no spaces, doubled or edge dots. A domain without a dot is accepted.
+  Quoted local parts and IP-address domains are not.
+- Purchase cost and selling price: exact to `DECIMAL(20,2)`. API responses carry them as strings
+  (`"4.50"`) so that browsers do not round them.
+- Ids must be whole numbers that exist; anything else is HTTP 400.
 - GST rate 0-100; prices not negative.
 - A pair can be mapped once. Deleting an item removes its mappings;
   a mapped customer or supplier cannot be deleted (API returns 409).
@@ -89,9 +96,9 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
 ## Deliberate deviations from the source (SQL Server)
 | Source | Here | Reason |
 |---|---|---|
-| ItemMaster key is (ID, ItemCode) | PK `id`, unique `item_code` | Simple FKs, same uniqueness |
+| ItemMaster key is (ID, ItemCode) | PK `id`, unique `item_code` | Simple FKs. Stricter than the source: its composite key alone would allow one ItemCode under several IDs |
 | `varchar(max)` | Bounded `VARCHAR`; `TEXT` for remarks | MySQL cannot uniquely index TEXT |
-| Codes and names nullable | `NOT NULL` | Needed to identify records |
+| ItemName, and customer and supplier code and name, nullable (ItemCode is already `NOT NULL`) | `NOT NULL` | Needed to identify records |
 | SystEmentryDate nullable | Server default, `NOT NULL` | Set by the system |
 | Supplier PinCode/Telephone/Mobile `numeric(6/18/10,0)` | Digit strings with CHECK, same max length | Keeps leading zeros |
 | Supplier `*Id` columns have no FK | Foreign keys added | Referential integrity |
@@ -103,6 +110,8 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
 2. **Text + FK pairs** (Color/ColourId, UOM/UnitId, City/CityId, State/StateId, Country/CountryId,
    Branch or LoginBranch/BranchId, Username/UserId or LoginUserId): both kept; the service fills
    the text from the selected lookup. Exception: a typed customer/supplier `Branch` is kept.
+   An empty `Branch` is filled with the Login Branch name, and that copy follows later Login Branch
+   changes. A typed `Branch` identical to the Login Branch name is treated as such a copy.
 3. **Audit columns** (username, login branch, user ids) stay empty unless supplied, as there is no login.
 4. **Codes** are typed by the user. Auto-numbering is not built.
 5. **One item can have both customers and suppliers.** (image9 greys out the other radio button;
@@ -113,3 +122,11 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
   item with no mappings (all mappings can be removed). Confirm if at least one should be required.
 - One grid with a Type column holds both kinds (the original shows one kind at a time).
 - The name dropdown shows "Name (code)" because names repeat.
+
+## Open questions for the mentor
+The problem statement does not settle these. See `VALIDATION_AUDIT.md`.
+1. Should Item Name and the customer and supplier code and name stay mandatory? The source allows NULL.
+2. Must an item have at least one customer or supplier mapping before it can be saved?
+3. Should PIN, telephone and mobile follow one format for customers and suppliers? The source types
+   differ (`varchar(20)` against `numeric`).
+4. Are format checks wanted for GSTIN, HSN, PIN and mobile?

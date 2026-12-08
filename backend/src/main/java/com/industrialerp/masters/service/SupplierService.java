@@ -75,8 +75,9 @@ public class SupplierService {
     }
 
     private SupplierResponse save(SupplierRequest request, Supplier supplier) {
+        var previous = PartyLookups.Previous.of(supplier);
         RequestMapper.apply(request, supplier);
-        partyLookups.apply(supplier);
+        partyLookups.apply(supplier, previous);
         lookups.resolve(LookupType.SUPPLIER_TYPES, supplier.getSuppTypeId());
         return SupplierResponse.from(suppliers.saveAndFlush(supplier));
     }

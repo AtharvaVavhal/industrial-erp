@@ -1,6 +1,5 @@
 package com.industrialerp.masters.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -15,7 +14,7 @@ public record SupplierRequest(
         @Size(max = 100) String city,
         @Size(max = 100) String state,
         @Size(max = 100) String country,
-        @Size(max = 255) @Email String emailId,
+        @Size(max = 255) @Pattern(regexp = Text.EMAIL, message = "must be a valid email address") String emailId,
         @Size(max = 50) String fax,
         @Size(max = 255) String website,
         @Size(max = 20) String gstin,
