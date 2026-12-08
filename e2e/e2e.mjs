@@ -1,0 +1,384 @@
+// Browser end-to-end tests. Needs both servers running and the demo data loaded; see ../README.md.
+// Creates records prefixed E2E<digits> and removes them at the end. Run it only against a local database.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright-core'
+
+const WEB = 'http://localhost:5173'
+const RUN = 'E2E' + Date.now().toString().slice(-6)
+const SHOTS = fileURLToPath(new URL('./artifacts', import.meta.url))
+mkdirSync(SHOTS, { recursive: true })
+const results = []
+const consoleErrors = []
+
+const api = async (path, method = 'GET', body) => {
+  const r = await fetch(`${WEB}/api${path}`, {
+    method,
+    headers: body && { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  })
+  return r.status === 204 ? null : r.json()
+}
+const find = async (route, code) => (await api(`/${route}?q=${code}`)).content[0]
+
+// Dropdown values have no delete API, so they are removed with the mysql client using backend/.env.
+const env = Object.fromEntries(readFileSync(new URL('../backend/.env', import.meta.url), 'utf8')
+  .split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]))
+const mysql = (sql) => execFileSync('mysql',
+  ['-h', '127.0.0.1', '-P', env.DB_PORT, '-u', env.DB_USERNAME, env.DB_NAME, '-e', sql],
+  { env: { ...process.env, MYSQL_PWD: env.DB_PASSWORD } })
+
+// Fail before creating anything if a prerequisite is missing.
+mysql('select 1')
+if (!(await find('items', 'DEMO-ITEM-001'))) {
+  console.error('Demo data is not loaded. Run: ./scripts/demo-data.sh load')
+  process.exit(1)
+}
+
+const browser = await chromium.launch({ channel: 'chrome' })
+const page = await browser.newPage({ viewport: { width: 1366, height: 850 } })
+page.setDefaultTimeout(6000)
+let unloadPrompts = 0
+page.on('dialog', (d) => { if (d.type() === 'beforeunload') unloadPrompts++; d.accept() })
+const discard = () => page.getByRole('dialog', { name: 'Unsaved changes' }).getByRole('button', { name: 'Discard changes' }).click()
+page.on('pageerror', (e) => consoleErrors.push(e.message))
+page.on('console', (m) => {
+  // Expected 4xx responses are logged by Chrome as "Failed to load resource".
+  if (['error', 'warning'].includes(m.type()) && !m.text().startsWith('Failed to load resource')) consoleErrors.push(m.text())
+})
+
+const see = (text) => page.getByText(text, { exact: false }).first().waitFor()
+const check = (cond, msg) => { if (!cond) throw new Error(msg) }
+async function step(name, fn) {
+  try {
+    await fn()
+    results.push(['PASS', name])
+  } catch (e) {
+    results.push(['FAIL', name, e.message.split('\n').slice(0, 3).join(' | ')])
+    await page.screenshot({ path: `${SHOTS}/fail-${results.length}.png`, fullPage: true })
+  }
+}
+const goto = (p) => page.goto(WEB + p)
+const button = (name) => page.getByRole('button', { name, exact: true })
+const link = (name) => page.getByRole('link', { name, exact: true })
+const save = () => button('Save').click()
+const row = (code) => page.getByRole('row').filter({ hasText: code })
+const mapRows = () => page.getByRole('table', { name: 'Mappings' }).locator('tbody tr')
+const codeSelect = () => page.locator('label:has-text("Select Code") select')
+const nameSelect = () => page.locator('label:has-text("Select Name") select')
+async function addMapping(type, id) {
+  await page.getByLabel(`Is ${type}`).check()
+  await codeSelect().locator(`option[value="${id}"]`).waitFor({ state: 'attached' })
+  await codeSelect().selectOption(String(id))
+  await button('Add').click()
+}
+async function confirmDelete(code) {
+  await row(code).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+}
+
+const CUST = `${RUN}-C`, SUPP = `${RUN}-S`, ITEM = `${RUN}-I`
+let custId, suppId
+
+await step('Dashboard counts match the API', async () => {
+  await goto('/')
+  const s = await api('/dashboard/summary')
+  for (const [label, key] of [['Total Items', 'items'], ['Total Customers', 'customers'], ['Total Suppliers', 'suppliers'],
+    ['Customer Mappings', 'customerMappings'], ['Supplier Mappings', 'supplierMappings']]) {
+    await page.locator(`[data-testid="${label}"]`).filter({ hasText: new RegExp(`^${s[key]}$`) }).waitFor()
+  }
+  await page.screenshot({ path: `${SHOTS}/dashboard.png` })
+})
+
+await step('Dashboard quick action opens the new item form', async () => {
+  await link('+ New Item').click()
+  await see('New Item')
+})
+
+await step('Customer: required-field messages', async () => {
+  await goto('/customers/new')
+  await save()
+  await see('Customer Code is required.')
+  await see('Customer Name is required.')
+})
+
+await step('Customer: create with state lookup and inline-added city', async () => {
+  await page.locator('#custCode').fill(CUST)
+  await page.locator('#custName').fill('E2E Customer')
+  await page.locator('#countryId').selectOption({ label: 'India' })
+  await page.locator('#stateId').selectOption({ label: 'Maharashtra' })
+  await button('Add City').click()
+  await page.getByLabel('New City').fill(`${RUN}-City`)
+  await page.getByLabel('New City').press('Enter')
+  await page.locator('#cityId option:checked').filter({ hasText: `${RUN}-City` }).waitFor({ state: 'attached' })
+  await save()
+  await see(`Customer ${CUST} saved.`)
+  const c = await find('customers', CUST)
+  check(c.city === `${RUN}-City` && c.state === 'Maharashtra' && c.country === 'India', 'lookup text not stored')
+  custId = c.id
+})
+
+await step('Customer: edit persists after refresh and keeps lookups', async () => {
+  await row(CUST).getByRole('link', { name: 'Edit' }).click()
+  await page.locator('#contactPerson').fill('Edited Contact')
+  await save()
+  await see(`Customer ${CUST} saved.`)
+  await goto(`/customers/${custId}`)
+  await page.reload()
+  check(await page.locator('#contactPerson').inputValue() === 'Edited Contact', 'edit lost')
+  await page.locator('#stateId option:checked').filter({ hasText: 'Maharashtra' }).waitFor({ state: 'attached' })
+  check(await page.locator('#custName').isDisabled(), 'view mode is editable')
+})
+
+await step('Customer: duplicate code shows the backend message', async () => {
+  await goto('/customers/new')
+  await page.locator('#custCode').fill(CUST.toLowerCase())
+  await page.locator('#custName').fill('Dup')
+  await save()
+  await see('already exists')
+})
+
+await step('Supplier: digit validation, create, edit, persisted after refresh', async () => {
+  await goto('/suppliers/new')
+  await page.locator('#suppCode').fill(SUPP)
+  await page.locator('#suppName').fill('E2E Supplier')
+  await page.locator('#mobile').fill('12ab')
+  await save()
+  await see('Digits only, up to 10.')
+  await page.locator('#mobile').fill('0987654321')
+  await save()
+  await see(`Supplier ${SUPP} saved.`)
+  suppId = (await find('suppliers', SUPP)).id
+  await goto(`/suppliers/${suppId}/edit`)
+  await page.locator('#suppName').fill('E2E Supplier Edited')
+  await save()
+  await see(`Supplier ${SUPP} saved.`)
+  await page.reload()
+  await see('E2E Supplier Edited')
+})
+
+await step('Mapping: code and name dropdowns stay in sync', async () => {
+  await goto('/items/new')
+  await page.getByLabel('Is Customer').check()
+  await codeSelect().locator(`option[value="${custId}"]`).waitFor({ state: 'attached' })
+  await codeSelect().selectOption(String(custId))
+  check(await nameSelect().inputValue() === String(custId), 'name did not follow code')
+  await nameSelect().selectOption('')
+  check(await codeSelect().inputValue() === '', 'code did not follow name')
+})
+
+await step('Mapping: add both types, block duplicate, remove, nothing saved yet', async () => {
+  await page.locator('#itemCode').fill(ITEM)
+  await page.locator('#itemName').fill('E2E Item')
+  await page.locator('#unitId').selectOption({ label: 'Nos' })
+  await addMapping('Customer', custId)
+  await addMapping('Supplier', suppId)
+  check(await mapRows().count() === 2, 'expected two rows')
+  await addMapping('Supplier', suppId)
+  await see('is already in the list')
+  check(await mapRows().count() === 2, 'duplicate row added')
+  await button(`Remove ${CUST}`).click()
+  check(await mapRows().count() === 1, 'row not removed')
+  await addMapping('Customer', custId)
+  check(!(await find('items', ITEM)), 'item persisted before Save')
+  await page.screenshot({ path: `${SHOTS}/item-form.png`, fullPage: true })
+})
+
+let itemId
+await step('Item: create with both mappings, persisted after refresh', async () => {
+  await save()
+  await see(`Item ${ITEM} saved.`)
+  itemId = (await find('items', ITEM)).id
+  const d = await api(`/items/${itemId}`)
+  check(d.customers[0]?.id === custId && d.suppliers[0]?.id === suppId && d.uom === 'Nos', 'mappings not stored')
+  await goto(`/items/${itemId}`)
+  await page.reload()
+  await mapRows().filter({ hasText: CUST }).waitFor()
+  await mapRows().filter({ hasText: SUPP }).waitFor()
+})
+
+await step('Item: edit loads existing mappings; Cancel discards changes', async () => {
+  await goto(`/items/${itemId}/edit`)
+  await mapRows().filter({ hasText: SUPP }).waitFor()
+  check(await mapRows().count() === 2, 'existing mappings not loaded')
+  await page.locator('#itemName').fill('SHOULD NOT SAVE')
+  await button(`Remove ${SUPP}`).click()
+  await link('Cancel').click()
+  await discard()
+  await row(ITEM).waitFor()
+  const d = await api(`/items/${itemId}`)
+  check(d.itemName === 'E2E Item' && d.suppliers.length === 1, 'cancel did not discard')
+})
+
+await step('Item: Clear restores the loaded values and mappings', async () => {
+  await goto(`/items/${itemId}/edit`)
+  await mapRows().filter({ hasText: SUPP }).waitFor()
+  await page.locator('#itemName').fill('Changed')
+  await button(`Remove ${SUPP}`).click()
+  await button('Clear').click()
+  check(await page.locator('#itemName').inputValue() === 'E2E Item' && await mapRows().count() === 2, 'not restored')
+})
+
+await step('Item: removing all mappings sends empty arrays and persists', async () => {
+  await button(`Remove ${SUPP}`).click()
+  await button(`Remove ${CUST}`).click()
+  await page.locator('#itemName').fill('E2E Item Edited')
+  const [request] = await Promise.all([page.waitForRequest((r) => r.method() === 'PUT'), save()])
+  const body = request.postDataJSON()
+  check(JSON.stringify([body.customerIds, body.supplierIds]) === '[[],[]]', 'arrays not sent empty')
+  await see(`Item ${ITEM} saved.`)
+  const d = await api(`/items/${itemId}`)
+  check(d.itemName === 'E2E Item Edited' && !d.customers.length && !d.suppliers.length && d.uom === 'Nos', 'not persisted')
+})
+
+await step('Delete of mapped customer and supplier is refused with a message', async () => {
+  await goto(`/items/${itemId}/edit`)
+  await addMapping('Customer', custId)
+  await addMapping('Supplier', suppId)
+  await save()
+  await see(`Item ${ITEM} saved.`)
+  for (const [route, code] of [['customers', CUST], ['suppliers', SUPP]]) {
+    await goto(`/${route}?q=${code}`)
+    await confirmDelete(code)
+    await see('is mapped to 1 item(s)')
+    check(await find(route, code), 'record was deleted')
+  }
+})
+
+await step('Delete: confirmation can be cancelled, then item, customer, supplier are deleted', async () => {
+  await goto(`/items?q=${ITEM}`)
+  await row(ITEM).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  check(await find('items', ITEM), 'deleted despite cancel')
+  for (const [route, code] of [['items', ITEM], ['customers', CUST], ['suppliers', SUPP]]) {
+    await goto(`/${route}?q=${code}`)
+    await confirmDelete(code)
+    await see('No records match your search.')
+    check(!(await find(route, code)), `${route} still exists`)
+  }
+})
+
+await step('Search and pagination, state kept across refresh', async () => {
+  for (let i = 10; i < 22; i++) await api('/customers', 'POST', { custCode: `${RUN}-P${i}`, custName: `Paged ${i}` })
+  await goto('/customers')
+  await page.getByLabel('Search').fill(`${RUN}-P`)
+  await see('12 record(s)')
+  await see('Page 1 of 2')
+  await button('Next').click()
+  await row(`${RUN}-P21`).waitFor()
+  await page.reload()
+  await see('Page 2 of 2')
+  await confirmDelete(`${RUN}-P21`)
+  await see('11 record(s)')
+  await page.getByLabel('Search').fill(`${RUN}-P15`)
+  await see('1 record(s)')
+})
+
+await step('No page-level horizontal scroll at 1024px', async () => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  for (const p of ['/', '/items', '/items/new', '/customers', '/suppliers/new']) {
+    await goto(p)
+    await page.waitForLoadState('networkidle')
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `overflow on ${p}`)
+  }
+})
+
+
+const unsaved = () => page.getByRole('dialog', { name: 'Unsaved changes' })
+const side = (name) => page.getByRole('navigation').getByRole('link', { name })
+
+await step('Unsaved changes: no prompt for an untouched or reverted form', async () => {
+  await goto('/customers/new')
+  await side('Supplier Master').click()
+  await page.getByRole('button', { name: 'Next' }).waitFor()
+  await goto('/customers/new')
+  await page.locator('#custName').fill('temp')
+  await page.locator('#custName').fill('')
+  await side('Dashboard').click()
+  await see('Quick Actions')
+})
+
+await step('Unsaved changes: sidebar, Back button and Cancel prompt; Keep editing keeps input', async () => {
+  await goto('/')
+  await link('+ New Customer').click()
+  await page.locator('#custName').fill('unsaved')
+  await side('Item Master').click()
+  await unsaved().getByRole('button', { name: 'Keep editing' }).click()
+  check(await page.locator('#custName').inputValue() === 'unsaved', 'input lost')
+  await page.goBack()
+  await unsaved().getByRole('button', { name: 'Keep editing' }).click()
+  check(page.url().endsWith('/customers/new'), 'Back left the form')
+  await link('Cancel').click()
+  await discard()
+  await page.waitForURL(/\/customers$/)
+})
+
+await step('Unsaved changes: refresh triggers the browser prompt', async () => {
+  await goto('/suppliers/new')
+  await page.locator('#suppName').click()
+  await page.keyboard.type('unsaved')
+  const before = unloadPrompts
+  await page.reload()
+  check(unloadPrompts === before + 1, 'no beforeunload prompt')
+})
+
+await step('Unsaved changes: a mapping-only change prompts', async () => {
+  const demo = (await find('items', 'DEMO-ITEM-001')).id
+  await goto(`/items/${demo}/edit`)
+  await button('Remove DEMO-SUPP-001').click()
+  await side('Dashboard').click()
+  await discard()
+  await see('Quick Actions')
+  check((await api(`/items/${demo}`)).suppliers.length === 1, 'demo mapping changed')
+})
+
+const lookupForms = [
+  ['items', 'itemCode', 'itemName', [['categoryId', 'Category'], ['subCategoryId', 'Sub Category'], ['manufacturerId', 'Manufacturer Name'],
+    ['colourId', 'Colour'], ['unitId', 'Unit (UOM)'], ['userId', 'User'], ['branchId', 'Login Branch']]],
+  ['customers', 'custCode', 'custName', [['customerTypeId', 'Customer Type'], ['consigneeId', 'Consignee'], ['countryId', 'Country'],
+    ['stateId', 'State'], ['cityId', 'City'], ['branchId', 'Login Branch'], ['loginUserId', 'Login User']]],
+  ['suppliers', 'suppCode', 'suppName', [['suppTypeId', 'Supplier Type'], ['countryId', 'Country'], ['stateId', 'State'],
+    ['cityId', 'City'], ['branchId', 'Login Branch'], ['loginUserId', 'Login User']]],
+]
+for (const [route, codeId, nameId, lookups] of lookupForms) {
+  await step(`Inline add: all ${lookups.length} "+" buttons on ${route}, values saved with the record`, async () => {
+    await goto(`/${route}/new`)
+    const code = `${RUN}-L-${route}`
+    await page.locator(`#${codeId}`).fill(code)
+    await page.locator(`#${nameId}`).fill('Lookup test')
+    for (const [field, label] of lookups) {
+      const value = `${RUN}-${route[0]}-${field}`
+      await button(`Add ${label}`).click()
+      await page.getByLabel(`New ${label}`, { exact: true }).fill(value)
+      await page.getByLabel(`New ${label}`, { exact: true }).press('Enter')
+      await page.locator(`#${field} option:checked`).filter({ hasText: value }).waitFor({ state: 'attached' })
+    }
+    await save()
+    await see(`${code} saved.`)
+    const saved = await find(route, code)
+    for (const [field] of lookups) check(saved[field], `${field} not saved`)
+  })
+}
+
+await step('Inline add: duplicate value shows the backend message', async () => {
+  await goto('/items/new')
+  await button('Add Unit (UOM)').click()
+  await page.getByLabel('New Unit (UOM)').fill('Nos')
+  await page.getByLabel('New Unit (UOM)').press('Enter')
+  await see("'Nos' already exists")
+})
+
+// Clean up anything this run created.
+for (const route of ['items', 'customers', 'suppliers']) {
+  for (const r of (await api(`/${route}?q=${RUN}&size=100`)).content) await api(`/${route}/${r.id}`, 'DELETE')
+}
+await browser.close()
+// Children before parents. app_user names its column differently.
+mysql(['city', 'state', 'country', 'sub_category', 'category', 'manufacturer', 'colour', 'unit', 'branch',
+  'customer_type', 'supplier_type', 'consignee'].map((t) => `delete from ${t} where name like '${RUN}%';`).join('')
+  + `delete from app_user where username like '${RUN}%';`)
+for (const r of results) console.log(r.join('  '))
+console.log(`\n${results.filter((r) => r[0] === 'PASS').length}/${results.length} passed; run prefix ${RUN}`)
+console.log('console errors/warnings:', consoleErrors.length ? consoleErrors : 'none')
+process.exitCode = results.every((r) => r[0] === 'PASS') && !consoleErrors.length ? 0 : 1

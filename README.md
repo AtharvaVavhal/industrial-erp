@@ -12,6 +12,7 @@ Spring Boot REST API, MySQL, and a React + TypeScript front end.
 | Node.js / npm | 20.19+ or 22.12+ | 24.22.1 / 11.6.2 |
 | `openssl`, `bash` | for the setup script | macOS |
 | Python 3 | only for the API smoke test | |
+| Google Chrome | only for the browser tests | |
 
 Maven does not need to be installed; `./mvnw` downloads it on first use.
 
@@ -75,6 +76,26 @@ cd backend && ./mvnw test                    # needs the database; removes its o
 python3 scripts/smoke-test.py                # needs the backend running; removes what it creates
 cd frontend && npm run build && npm run lint
 ```
+
+### Browser end-to-end tests
+
+`e2e/e2e.mjs` drives the real application in headless Chrome (25 scenarios: masters, both mappings,
+search and pagination, unsaved-changes prompt, every inline **+** button).
+
+Dependencies: `playwright-core` (installed in `e2e/` only, not part of the app), an installed
+Google Chrome (no browser is downloaded), the `mysql` client and `backend/.env` for clean-up.
+Both servers must be running and the demo data loaded.
+
+```bash
+./scripts/demo-data.sh load
+cd e2e && npm install      # once
+npm test                   # exit code 0 when everything passes
+```
+
+Run it only against a local database: it creates, edits and deletes records prefixed `E2E`.
+If a run is interrupted, some `E2E` records may remain. Failure screenshots go to `e2e/artifacts/`.
+
+The backend-unavailable and restart checks done during acceptance were one-off scripts and are not part of this suite.
 
 ## Known limitations
 

@@ -31,3 +31,4 @@ Requirements: `docs/REQUIREMENTS.md`. Plan and API: `docs/IMPLEMENTATION_PLAN.md
 - Optional demo data: `scripts/demo-data.sh load` / `scripts/demo-data.sh remove`
 - Frontend: `cd frontend && npm run dev` -> http://localhost:5173 (`/api` proxies to :8080)
 - Frontend checks: `npm run build && npm run lint`
+- Browser tests (servers running, demo data loaded): `cd e2e && npm test`
