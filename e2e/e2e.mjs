@@ -418,7 +418,7 @@ await step('Inline add: duplicate value shows the backend message', async () => 
   await button('Add Unit (UOM)').click()
   await page.getByLabel('New Unit (UOM)').fill('Nos')
   await page.getByLabel('New Unit (UOM)').press('Enter')
-  await see("'Nos' already exists")
+  await see("'Nos' already exists in Unit (UOM).")
 })
 
 await step('Money: editing another field leaves large amounts exactly as stored', async () => {
@@ -494,6 +494,27 @@ await step('Expired session: sign in again over the form without losing what was
   check(await page.locator('#custName').inputValue() === 'Expired session', 'typed input lost')
   await save()
   await see(`Customer ${RUN}-EXP saved.`)
+})
+
+await step('Lists and forms: delete banner, bad page number, taken code, section bar', async () => {
+  const long = 'L'.repeat(200)
+  await api('/customers', 'POST', { custCode: `${RUN}-UI`, custName: long })
+  await goto(`/customers?q=${RUN}-UI&page=99`)
+  await row(`${RUN}-UI`).waitFor()
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'long name overflows page')
+  const table = page.locator('main table').first()
+  check(await table.evaluate((t) => t.scrollWidth <= t.parentElement.clientWidth), 'long name pushes actions away')
+  await goto('/customers/new')
+  await page.locator('#custCode').fill(`${RUN}-UI`)
+  await page.locator('#custName').fill('Duplicate')
+  await save()
+  await page.locator('#custCode[aria-invalid="true"]').waitFor()
+  await goto('/items/new')
+  await page.getByRole('navigation', { name: 'Form sections' }).getByRole('button', { name: 'Supplier and Customer Mappings' }).click()
+  await page.waitForFunction(() => document.querySelector('[aria-label="Mappings"]').getBoundingClientRect().top < window.innerHeight)
+  await goto(`/customers?q=${RUN}-UI`)
+  await confirmDelete(`${RUN}-UI`)
+  await see(`Customer ${RUN}-UI deleted.`)
 })
 
 // Clean up anything this run created.

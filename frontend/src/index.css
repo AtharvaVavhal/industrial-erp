@@ -20,7 +20,7 @@
 
 /* Keeps a focused field from ending up behind the sticky form footer. */
 html {
-  scroll-padding-block: 1rem 5rem;
+  scroll-padding-block: 4rem 5rem;
 }
 
 @layer base {
@@ -39,6 +39,9 @@ html {
   }
   textarea.input {
     @apply h-auto py-2;
+  }
+  [data-readonly] .input:disabled {
+    @apply appearance-none text-ink hover:border-line;
   }
   .label {
     @apply mb-1 block text-[13px] font-medium text-ink;

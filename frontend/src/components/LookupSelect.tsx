@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Lookup } from '../api'
+import { api, ApiError, type Lookup } from '../api'
 import { useApi } from '../useApi'
 import { clean } from '../validation'
 
@@ -31,7 +31,8 @@ export function LookupSelect({ id, type, label, value, parentId, parentLabel, re
     return () => { mounted.current = false }
   }, [])
 
-  const placeholder = blocked ? `Select a ${parentLabel?.toLowerCase()} first`
+  const placeholder = readOnly && !loading && !error ? '—'
+    : blocked ? `Select a ${parentLabel?.toLowerCase()} first`
     : loading ? 'Loading…'
       : error ? 'Could not load values'
         : data?.length === 0 && !readOnly ? 'No values yet, use + to add'
@@ -54,7 +55,8 @@ export function LookupSelect({ id, type, label, value, parentId, parentLabel, re
       setDraft(null)
       setAddError('')
     } catch (e) {
-      setAddError((e as Error).message)
+      const duplicate = e instanceof ApiError && e.status === 409
+      setAddError(duplicate ? `'${clean(draft)}' already exists in ${label}.` : (e as Error).message)
     }
   }
 
