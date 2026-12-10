@@ -42,6 +42,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
+    @ExceptionHandler(ImportException.class)
+    ResponseEntity<Object> importRejected(ImportException e) {
+        return invalid(e.errors(), e.getMessage());
+    }
+
     /** Safety net for races that pass the service checks and hit a database constraint. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail integrity(DataIntegrityViolationException e) {

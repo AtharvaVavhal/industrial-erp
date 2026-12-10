@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { version } from '../package.json'
 import { useAuth } from './auth'
 import { Icon } from './components/Icon'
 import { ExportExcel } from './components/ExportExcel'
+import { ImportExcel } from './components/ImportExcel'
 import { masters, type Master } from './masters'
 import { Dashboard } from './pages/Dashboard'
 import { MasterForm } from './pages/MasterForm'
@@ -105,6 +107,8 @@ function Sidebar() {
 export default function App() {
   const page = usePage()
   const { canEdit } = useAuth()
+  // Remounts the list after an import so it shows the new records.
+  const [imports, setImports] = useState(0)
   const readOnlyNotice = <p className="text-sm text-muted">Your account is read-only.</p>
 
   return (
@@ -135,6 +139,10 @@ export default function App() {
             {page.addTo && (
               <div className="flex flex-wrap items-start gap-2">
                 {page.exportMaster && <ExportExcel key={page.exportMaster.route} master={page.exportMaster} />}
+                {canEdit && page.exportMaster && (
+                  <ImportExcel key={page.exportMaster.route} master={page.exportMaster}
+                    onImported={() => setImports((n) => n + 1)} />
+                )}
                 {canEdit && <Link className="btn btn-primary" to={page.addTo.to}>{page.addTo.label}</Link>}
               </div>
             )}
@@ -142,7 +150,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             {masters.flatMap((m) => [
-              <Route key={m.route} path={`/${m.route}`} element={<MasterList key={m.route} master={m} />} />,
+              <Route key={m.route} path={`/${m.route}`} element={<MasterList key={`${m.route}-${imports}`} master={m} />} />,
               <Route key={`${m.route}-new`} path={`/${m.route}/new`}
                 element={canEdit ? <MasterForm key={`${m.route}-new`} master={m} mode="new" /> : readOnlyNotice} />,
               <Route key={`${m.route}-view`} path={`/${m.route}/:id`}

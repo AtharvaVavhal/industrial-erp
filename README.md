@@ -90,6 +90,24 @@ The export is buffered in memory for this local demonstration; very large datase
 streaming export. Records exceeding Excel's row or per-cell text limits return an error instead of
 silently truncating data.
 
+### Import from Excel
+
+Administrators can click **Import Excel** on any of the three master lists. Use **Download template**
+for the headings, or reuse an exported file with new codes.
+
+- Import only **adds** records. A code that already exists, or appears twice in the file, is an error.
+- All or nothing: every problem is listed by sheet and row, and nothing is saved until the file is clean.
+- Dropdown values are matched by name (ignoring case) and must already exist.
+- The item workbook may carry **Customer Mappings** and **Supplier Mappings** sheets (Item Code and
+  partner code). Items must be in the same file; partners must already exist.
+- `ID` and `System Entry Date` are assigned by the server and are not read from the file. An unknown
+  column is rejected rather than ignored. Formulas are rejected; paste them as values.
+- `.xlsx` only, up to 5 MB and 2,000 rows per sheet. Format code and phone columns as text so Excel
+  keeps leading zeros (the template already does).
+
+Endpoints: `POST /api/{items|customers|suppliers}/import` (multipart field `file`) and
+`GET /api/{items|customers|suppliers}/import/template`. Reading uses Apache POI.
+
 ### Optional demo data
 
 Run after the backend has started at least once.
@@ -151,6 +169,8 @@ If a run is interrupted, some `E2E` records may remain. Failure screenshots go t
 Excel verification is covered by `ExcelExportTest` in the backend suite: 105 records per master,
 all three item sheets, search, empty exports, exact large amounts, leading zeros and formula-like text.
 Its fixtures are rolled back; generated verification workbooks go to `backend/target/export-verification/`.
+Import is covered by `ExcelImportTest`.
+
 For a read-only browser download test, using the existing Chrome and `playwright-core` setup above:
 
 ```bash

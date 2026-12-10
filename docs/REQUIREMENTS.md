@@ -119,6 +119,10 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
 5. **One item can have both customers and suppliers.** (image9 greys out the other radio button;
    we deliberately do not copy that restriction.)
 
+6. **Excel import** (added 2026-12-10 at the project owner's request; not part of the problem
+   statement) adds new records only, saves a whole file or nothing, and never creates dropdown values.
+   `ID` and `System Entry Date` are server-assigned and not imported.
+
 ## Differences from the reference screenshots
 - image7/8 show **Save** faded while the grid is empty and image9 shows it solid. We allow saving an
   item with no mappings (all mappings can be removed). Confirm if at least one should be required.

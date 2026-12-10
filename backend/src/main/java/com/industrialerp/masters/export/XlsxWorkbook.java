@@ -79,7 +79,9 @@ public final class XlsxWorkbook {
                 if (row.get(c) != null) width = Math.max(width, row.get(c).toString().length());
             }
             xml.append("<col min=\"").append(c + 1).append("\" max=\"").append(c + 1)
-                    .append("\" width=\"").append(Math.min(50, Math.max(14, width + 2))).append("\" customWidth=\"1\"/>");
+                    .append("\" width=\"").append(Math.min(50, Math.max(14, width + 2))).append("\" customWidth=\"1\"");
+            // An empty sheet is a template: format its columns as text so Excel keeps leading zeros.
+            xml.append(table.rows().isEmpty() ? " style=\"2\"/>" : "/>");
         }
         xml.append("</cols><sheetData>");
         row(xml, 1, table.headings(), true);
