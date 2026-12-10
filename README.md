@@ -53,6 +53,27 @@ cd frontend && npm run dev
 
 Stop either one with `Ctrl+C`. Data stays in MySQL.
 
+### Export to Excel
+
+On Item Master, Customer Master or Supplier Master, click **Export Excel** beside **Add**.
+The download includes every record matching the current code/name search, across all pages.
+Clear the search to export the full master. An empty search result produces a workbook with headings.
+Item exports contain **Item Master**, **Customer Mappings** and **Supplier Mappings** worksheets;
+the mapping sheets include only the exported items. Other exports contain one master worksheet.
+
+The `.xlsx` files have readable lookup names and IDs, bold headers, column widths, filters and a frozen
+header row. Codes, mobile/telephone numbers and PIN codes remain text, including leading zeros.
+Amounts retain two decimal places. Excel supports only 15 digits of numeric precision, so amounts
+with more than 15 stored digits are exported as exact text to preserve every digit. Text is explicitly
+typed as text, including values starting with `=`, `+`, `-` or `@`; no formulas or external links are generated.
+
+The backend generates standard Office Open XML using Java's built-in ZIP support: no additional
+application dependencies or database migrations. Endpoints are `GET /api/items/export`,
+`/api/customers/export` and `/api/suppliers/export`, each accepting the same `q` search as its list.
+The export is buffered in memory for this local demonstration; very large datasets would need a
+streaming export. Records exceeding Excel's row or per-cell text limits return an error instead of
+silently truncating data.
+
 ### Optional demo data
 
 Run after the backend has started at least once.
@@ -110,6 +131,23 @@ npm test                   # exit code 0 when everything passes
 
 Run it only against a local database: it creates, edits and deletes records prefixed `E2E`.
 If a run is interrupted, some `E2E` records may remain. Failure screenshots go to `e2e/artifacts/`.
+
+Excel verification is covered by `ExcelExportTest` in the backend suite: 105 records per master,
+all three item sheets, search, empty exports, exact large amounts, leading zeros and formula-like text.
+Its fixtures are rolled back; generated verification workbooks go to `backend/target/export-verification/`.
+For a read-only browser download test, using the existing Chrome and `playwright-core` setup above:
+
+```bash
+cd e2e && npm run test:export
+# Optional alternative app URL:
+ERP_WEB_URL=http://127.0.0.1:5174 npm run test:export
+```
+
+This also uses Python `openpyxl` as an independent reader (test tooling only; it must already be
+installed). Set `ERP_PYTHON=/path/to/python3` if it is installed under a different Python interpreter.
+It compares every exported API field and item mapping, checks workbook formatting and
+tests loading, success, server/network errors and mobile layout. Downloads and screenshots go to
+`e2e/artifacts/excel/`. It reads existing ERP records and does not modify them.
 
 The backend-unavailable and restart checks done during acceptance were one-off scripts and are not part of this suite.
 

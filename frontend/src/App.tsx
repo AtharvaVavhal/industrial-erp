@@ -1,6 +1,7 @@
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { version } from '../package.json'
 import { Icon } from './components/Icon'
+import { ExportExcel } from './components/ExportExcel'
 import { masters, type Master } from './masters'
 import { Dashboard } from './pages/Dashboard'
 import { MasterForm } from './pages/MasterForm'
@@ -42,6 +43,7 @@ function usePage() {
       ...(step ? [{ label: step }] : []),
     ],
     addTo: step ? undefined : { to: `/${master.route}/new`, label: `+ Add ${master.singular}` },
+    exportMaster: step ? undefined : master,
   }
 }
 
@@ -106,7 +108,12 @@ export default function App() {
               <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-midnight">{page.title}</h1>
               {page.description && <p className="mt-1 text-sm text-muted">{page.description}</p>}
             </div>
-            {page.addTo && <Link className="btn btn-primary" to={page.addTo.to}>{page.addTo.label}</Link>}
+            {page.addTo && (
+              <div className="flex flex-wrap items-start gap-2">
+                {page.exportMaster && <ExportExcel key={page.exportMaster.route} master={page.exportMaster} />}
+                <Link className="btn btn-primary" to={page.addTo.to}>{page.addTo.label}</Link>
+              </div>
+            )}
           </div>
           <Routes>
             <Route path="/" element={<Dashboard />} />
