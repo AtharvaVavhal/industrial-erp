@@ -146,6 +146,13 @@ await step('Supplier: digit validation, create, edit, persisted after refresh', 
   await page.locator('#mobile').fill('12ab')
   await save()
   await see('Digits only, up to 10.')
+  // Typed key by key, so a browser length limit would show up as a cut value.
+  await page.locator('#mobile').clear()
+  await page.locator('#mobile').pressSequentially('919876543210')
+  check(await page.locator('#mobile').inputValue() === '919876543210', 'long mobile was cut')
+  await save()
+  await see('Digits only, up to 10.')
+  check(!(await find('suppliers', SUPP)), 'over-length mobile was saved')
   await page.locator('#mobile').fill('0987654321')
   await save()
   await see(`Supplier ${SUPP} saved.`)
@@ -183,6 +190,19 @@ await step('Mapping: add both types, block duplicate, remove, nothing saved yet'
   await addMapping('Customer', custId)
   check(!(await find('items', ITEM)), 'item persisted before Save')
   await page.screenshot({ path: `${SHOTS}/item-form.png`, fullPage: true })
+})
+
+await step('Mapping: Save refuses a partner that is selected but not added; Enter adds it', async () => {
+  await button(`Delete ${SUPP}`).click()
+  await page.getByLabel('Is Supplier').check()
+  await codeSelect().selectOption(String(suppId))
+  await save()
+  await see('is selected but not added')
+  check(!(await find('items', ITEM)), 'item saved without the selected supplier')
+  await codeSelect().press('Enter')
+  await mapRows().filter({ hasText: SUPP }).waitFor()
+  check(await mapRows().count() === 2, 'Enter did not add exactly one row')
+  check(page.url().endsWith('/items/new') && !(await find('items', ITEM)), 'Enter submitted the form')
 })
 
 let itemId

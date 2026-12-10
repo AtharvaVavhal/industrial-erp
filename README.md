@@ -161,7 +161,8 @@ The backend-unavailable and restart checks done during acceptance were one-off s
 - If two people edit the same record, the last save wins.
 - GSTIN, HSN, fax and website are free text; customer PIN, telephone and mobile are too. Supplier PIN,
   telephone and mobile accept digits only, with a maximum length and no minimum.
-- Amount fields reject `1.`, `.5` and thousands separators. Text beyond a field's limit is cut off while typing.
+- Amount fields reject `1.`, `.5` and thousands separators. Text beyond a field's limit is cut off while typing,
+  except supplier PIN, telephone and mobile, where extra digits are rejected with a message.
 - Direct API calls only: a non-numeric amount returns a generic 400, unknown properties are ignored, and
   free-text city, state, country, user or login branch is accepted without an id.
 - Direct SQL only: blank names and mismatched category or city/state pairs are not blocked by the database.

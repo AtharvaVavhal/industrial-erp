@@ -173,9 +173,10 @@ export const supplierMaster = partyMaster(
   lookup('suppTypeId', 'Supplier Type', 'supplier-types'),
   [],
   {
-    pinCode: { digits: 6, maxLength: 6 },
-    telephone: { digits: 18, maxLength: 18 },
-    mobile: { digits: 10, maxLength: 10 },
+    // No maxLength here: the browser would silently cut extra digits. Validation rejects them instead.
+    pinCode: { digits: 6, maxLength: undefined },
+    telephone: { digits: 18, maxLength: undefined },
+    mobile: { digits: 10, maxLength: undefined },
   },
 )
 

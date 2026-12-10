@@ -67,6 +67,8 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
   const [errors, setErrors] = useState<Values>({})
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pendingPartner, setPendingPartner] = useState('')
+  const [mappingWarning, setMappingWarning] = useState('')
   const [resetCount, setResetCount] = useState(0)
 
   const dirty = !readOnly
@@ -103,6 +105,8 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
     setMappings(initialMappings(record))
     setErrors({})
     setSaveError('')
+    setPendingPartner('')
+    setMappingWarning('')
     setResetCount((n) => n + 1)
   }
 
@@ -136,6 +140,15 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
       setSaveError('Please correct the highlighted fields.')
       // Bring the first problem into view; Save is usually pressed from the bottom of a long form.
       document.getElementById(Object.keys(found)[0])?.focus()
+      return
+    }
+    if (pendingPartner) {
+      setSaveError('')
+      setMappingWarning(`${pendingPartner} is selected but not added. Select Add, or reset the dropdown, then save.`)
+      const addButton = document.getElementById('mapping-add')
+      // Centred, so the sticky Save bar does not cover the message.
+      addButton?.scrollIntoView({ block: 'center' })
+      addButton?.focus({ preventScroll: true })
       return
     }
     setSaving(true)
@@ -228,7 +241,11 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
           Stored text without a linked value: {unlinked.map(([t]) => `${t}: ${record![t]}`).join(', ')}
         </p>
       )}
-      {isItem && <MappingSection key={resetCount} rows={mappings} readOnly={readOnly} onChange={setMappings} />}
+      {isItem && (
+        <MappingSection key={resetCount} rows={mappings} readOnly={readOnly} warning={mappingWarning}
+          onChange={setMappings}
+          onPendingChange={(label) => { setPendingPartner(label); setMappingWarning('') }} />
+      )}
       <div className="sticky bottom-0 z-10 -mb-5 flex items-center justify-end gap-2 rounded-t-[10px] border border-b-0 border-line bg-surface px-4 py-3">
         {readOnly ? (
           <>

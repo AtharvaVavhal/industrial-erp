@@ -18,10 +18,14 @@ const LABEL: Record<PartnerType, string> = { customer: 'Customer', supplier: 'Su
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Edits the item's mapping list in local state only; the item form persists it on Save. */
-export function MappingSection({ rows, readOnly, onChange }: {
+export function MappingSection({ rows, readOnly, warning, onChange, onPendingChange }: {
   rows: Mapping[]
   readOnly: boolean
+  /** Why the form refused to save, if it was because of this section. */
+  warning: string
   onChange: (rows: Mapping[]) => void
+  /** Names the partner that is selected but not in the list, or '' when there is none. */
+  onPendingChange: (label: string) => void
 }) {
   const [type, setType] = useState<PartnerType>('supplier')
   // One selected id drives both dropdowns, so code and name cannot drift apart.
@@ -32,6 +36,9 @@ export function MappingSection({ rows, readOnly, onChange }: {
   function choose(next: string) {
     setSelected(next)
     setMessage('')
+    const option = options?.find((o) => String(o.id) === next)
+    const unadded = option && !rows.some((r) => r.type === type && r.id === option.id)
+    onPendingChange(unadded ? `${LABEL[type]} ${option.code}` : '')
   }
 
   function add() {
@@ -62,7 +69,13 @@ export function MappingSection({ rows, readOnly, onChange }: {
         </p>
       </div>
       {!readOnly && (
-        <div className="space-y-3 border-b border-line p-4">
+        // Enter here means Add. Left alone, it would submit the item form without the mapping.
+        <div className="space-y-3 border-b border-line p-4"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.target instanceof HTMLButtonElement) return
+            e.preventDefault()
+            add()
+          }}>
           <fieldset className="inline-flex gap-1 rounded-lg border border-line bg-canvas p-1">
             <legend className="sr-only">Mapping type</legend>
             {(['supplier', 'customer'] as const).map((t) => (
@@ -91,10 +104,10 @@ export function MappingSection({ rows, readOnly, onChange }: {
                 {options?.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.code})</option>)}
               </select>
             </label>
-            <button type="button" className="btn btn-primary" onClick={add}
+            <button type="button" id="mapping-add" className="btn btn-primary" onClick={add}
               disabled={!options?.some((o) => String(o.id) === selected)}>Add</button>
           </div>
-          <ErrorBanner message={message || error} />
+          <ErrorBanner message={message || warning || error} />
           {options?.length === 0 && (
             <p className="panel-note">No {type}s yet. Create one in {LABEL[type]} Master first.</p>
           )}
