@@ -19,12 +19,23 @@ export function MasterList({ master }: { master: Master }) {
   const [doomed, setDoomed] = useState<MasterRecord | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [busy, setBusy] = useState(false)
+  // List rows carry no mappings, so an item is fetched to say what deleting it would remove.
+  const linked = useApi<MasterRecord>(master.route === 'items' && doomed ? `/items/${doomed.id}` : null)
 
   function go(nextQ: string, nextPage: number) {
     const next: Record<string, string> = {}
     if (nextQ) next.q = nextQ
     if (nextPage) next.page = String(nextPage)
     setParams(next, { replace: true })
+  }
+
+  function mappingWarning() {
+    if (linked.loading) return 'Checking its mappings…'
+    if (linked.error) return 'Any supplier and customer mappings of this item will also be removed.'
+    const suppliers = linked.data?.suppliers?.length ?? 0
+    const customers = linked.data?.customers?.length ?? 0
+    if (!suppliers && !customers) return ''
+    return `Its mappings will also be removed: ${suppliers} supplier(s), ${customers} customer(s).`
   }
 
   async function remove() {
@@ -127,7 +138,8 @@ export function MasterList({ master }: { master: Master }) {
         <ConfirmDelete
           what={`${master.singular.toLowerCase()} ${doomed[master.codeField]}`}
           error={deleteError}
-          busy={busy}
+          warning={mappingWarning()}
+          busy={busy || linked.loading}
           onConfirm={() => void remove()}
           onCancel={() => setDoomed(null)}
         />

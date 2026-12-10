@@ -218,6 +218,19 @@ await step('Item: create with both mappings, persisted after refresh', async () 
   await mapRows().filter({ hasText: SUPP }).waitFor()
 })
 
+await step('Customer and supplier views list mapped items; item delete states the mappings lost', async () => {
+  const table = page.getByRole('table', { name: 'Mapped items' })
+  for (const [route, id] of [['customers', custId], ['suppliers', suppId]]) {
+    await goto(`/${route}/${id}`)
+    await table.getByRole('row').filter({ hasText: ITEM }).getByRole('link', { name: 'View' }).click()
+    await page.waitForURL(`**/items/${itemId}`)
+  }
+  await goto(`/items?q=${ITEM}`)
+  await row(ITEM).getByRole('button', { name: 'Delete' }).click()
+  await see('1 supplier(s), 1 customer(s)')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+})
+
 await step('Item: edit loads existing mappings; Cancel discards changes', async () => {
   await goto(`/items/${itemId}/edit`)
   await mapRows().filter({ hasText: SUPP }).waitFor()

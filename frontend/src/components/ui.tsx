@@ -50,8 +50,10 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-export function ConfirmDelete({ what, error, busy, onConfirm, onCancel }: {
+export function ConfirmDelete({ what, warning, error, busy, onConfirm, onCancel }: {
   what: string
+  /** What else the delete removes. */
+  warning?: string
   error?: string
   busy: boolean
   onConfirm: () => void
@@ -60,6 +62,7 @@ export function ConfirmDelete({ what, error, busy, onConfirm, onCancel }: {
   return (
     <Modal title="Confirm delete" onClose={onCancel}>
       <p className="text-sm text-muted">Delete {what}? This cannot be undone.</p>
+      {warning && <p className="text-sm font-medium text-ink">{warning}</p>}
       <ErrorBanner message={error} />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" autoFocus onClick={onCancel}>Cancel</button>

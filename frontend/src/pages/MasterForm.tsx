@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, type MasterRecord } from '../api'
 import { LookupSelect } from '../components/LookupSelect'
+import { MappedItems } from '../components/MappedItems'
 import { MappingSection, type Mapping } from '../components/MappingSection'
 import { ConfirmDiscard, ErrorBanner, Loading } from '../components/ui'
 import type { Field, Master } from '../masters'
@@ -245,6 +246,9 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
         <MappingSection key={resetCount} rows={mappings} readOnly={readOnly} warning={mappingWarning}
           onChange={setMappings}
           onPendingChange={(label) => { setPendingPartner(label); setMappingWarning('') }} />
+      )}
+      {!isItem && readOnly && record && (
+        <MappedItems partner={master.route === 'customers' ? 'customer' : 'supplier'} partnerId={record.id} />
       )}
       <div className="sticky bottom-0 z-10 -mb-5 flex items-center justify-end gap-2 rounded-t-[10px] border border-b-0 border-line bg-surface px-4 py-3">
         {readOnly ? (
