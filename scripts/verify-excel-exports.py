@@ -61,7 +61,7 @@ def verify(manifest_path):
         assert set(FIELDS[route].values()) <= headers.keys()
         assert sheet.max_row == len(records) + 1, (file, sheet.max_row, len(records))
         for row, record in enumerate(records, 2):
-            assert set(record) - {"customers", "suppliers"} == FIELDS[route].keys()
+            assert set(record) - {"customers", "suppliers", "version"} == FIELDS[route].keys()
             for field, heading in FIELDS[route].items():
                 cell, expected = sheet.cell(row, headers[heading]), record[field]
                 actual = cell.value

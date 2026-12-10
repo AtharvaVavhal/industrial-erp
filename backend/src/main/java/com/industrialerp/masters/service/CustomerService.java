@@ -58,6 +58,7 @@ public class CustomerService {
     @Transactional
     public CustomerResponse update(Integer id, CustomerRequest request) {
         Customer customer = find(id);
+        Versions.requireCurrent(request.version(), customer.getVersion());
         if (customers.existsByCustCodeIgnoreCaseAndIdNot(request.custCode(), id)) {
             throw duplicate(request.custCode());
         }

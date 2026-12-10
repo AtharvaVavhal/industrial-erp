@@ -1,11 +1,13 @@
 package com.industrialerp.masters.exception;
 
+import jakarta.persistence.OptimisticLockException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -46,6 +48,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("Database constraint violation: {}", e.getMostSpecificCause().getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The change conflicts with existing data (duplicate value or record in use).");
+    }
+
+    /** Two saves of one record running at the same moment: the later one loses. */
+    @ExceptionHandler({ OptimisticLockingFailureException.class, OptimisticLockException.class })
+    ProblemDetail stale(Exception e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Someone else changed this record at the same time. Reload the page and try again.");
     }
 
     @ExceptionHandler(Exception.class)

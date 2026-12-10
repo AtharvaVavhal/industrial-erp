@@ -10,6 +10,8 @@ import com.industrialerp.masters.exception.NotFoundException;
 import com.industrialerp.masters.repository.CustomerRepository;
 import com.industrialerp.masters.repository.ItemCustomerMappingRepository;
 import com.industrialerp.masters.repository.ItemRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.HashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -22,11 +24,14 @@ public class CustomerMappingService {
     private final ItemCustomerMappingRepository mappings;
     private final ItemRepository items;
     private final CustomerRepository customers;
+    private final EntityManager entityManager;
 
-    CustomerMappingService(ItemCustomerMappingRepository mappings, ItemRepository items, CustomerRepository customers) {
+    CustomerMappingService(ItemCustomerMappingRepository mappings, ItemRepository items, CustomerRepository customers,
+            EntityManager entityManager) {
         this.mappings = mappings;
         this.items = items;
         this.customers = customers;
+        this.entityManager = entityManager;
     }
 
     public PageResponse<MappingResponse> search(Integer itemId, Integer customerId, String q, int page, int size) {
@@ -44,14 +49,22 @@ public class CustomerMappingService {
         if (mappings.existsByItemIdAndCustomerId(request.itemId(), request.customerId())) {
             throw new ConflictException("This customer is already mapped to the item.");
         }
+        bumpVersion(request.itemId());
         var saved = mappings.saveAndFlush(new ItemCustomerMapping(request.itemId(), request.customerId()));
         return mappings.view(saved.getId());
     }
 
     @Transactional
     public void delete(Integer id) {
-        mappings.delete(mappings.findById(id)
-                .orElseThrow(() -> new NotFoundException("Customer mapping " + id + " not found.")));
+        var mapping = mappings.findById(id)
+                .orElseThrow(() -> new NotFoundException("Customer mapping " + id + " not found."));
+        bumpVersion(mapping.getItemId());
+        mappings.delete(mapping);
+    }
+
+    /** So that an item form opened before this change cannot save over it. */
+    private void bumpVersion(Integer itemId) {
+        entityManager.lock(items.getReferenceById(itemId), LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     }
 
     /**

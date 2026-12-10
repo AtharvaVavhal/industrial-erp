@@ -58,6 +58,7 @@ public class SupplierService {
     @Transactional
     public SupplierResponse update(Integer id, SupplierRequest request) {
         Supplier supplier = find(id);
+        Versions.requireCurrent(request.version(), supplier.getVersion());
         if (suppliers.existsBySuppCodeIgnoreCaseAndIdNot(request.suppCode(), id)) {
             throw duplicate(request.suppCode());
         }

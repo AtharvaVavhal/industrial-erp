@@ -10,6 +10,8 @@ import com.industrialerp.masters.exception.NotFoundException;
 import com.industrialerp.masters.repository.SupplierRepository;
 import com.industrialerp.masters.repository.ItemSupplierMappingRepository;
 import com.industrialerp.masters.repository.ItemRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.HashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -22,11 +24,14 @@ public class SupplierMappingService {
     private final ItemSupplierMappingRepository mappings;
     private final ItemRepository items;
     private final SupplierRepository suppliers;
+    private final EntityManager entityManager;
 
-    SupplierMappingService(ItemSupplierMappingRepository mappings, ItemRepository items, SupplierRepository suppliers) {
+    SupplierMappingService(ItemSupplierMappingRepository mappings, ItemRepository items, SupplierRepository suppliers,
+            EntityManager entityManager) {
         this.mappings = mappings;
         this.items = items;
         this.suppliers = suppliers;
+        this.entityManager = entityManager;
     }
 
     public PageResponse<MappingResponse> search(Integer itemId, Integer supplierId, String q, int page, int size) {
@@ -44,14 +49,22 @@ public class SupplierMappingService {
         if (mappings.existsByItemIdAndSupplierId(request.itemId(), request.supplierId())) {
             throw new ConflictException("This supplier is already mapped to the item.");
         }
+        bumpVersion(request.itemId());
         var saved = mappings.saveAndFlush(new ItemSupplierMapping(request.itemId(), request.supplierId()));
         return mappings.view(saved.getId());
     }
 
     @Transactional
     public void delete(Integer id) {
-        mappings.delete(mappings.findById(id)
-                .orElseThrow(() -> new NotFoundException("Supplier mapping " + id + " not found.")));
+        var mapping = mappings.findById(id)
+                .orElseThrow(() -> new NotFoundException("Supplier mapping " + id + " not found."));
+        bumpVersion(mapping.getItemId());
+        mappings.delete(mapping);
+    }
+
+    /** So that an item form opened before this change cannot save over it. */
+    private void bumpVersion(Integer itemId) {
+        entityManager.lock(items.getReferenceById(itemId), LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     }
 
     /**

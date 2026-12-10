@@ -30,7 +30,8 @@ public record SupplierResponse(
         String telephone,
         String mobile,
         Integer suppTypeId,
-        LocalDateTime systemEntryDate) {
+        LocalDateTime systemEntryDate,
+        int version) {
 
     public static SupplierResponse from(Supplier e) {
         return new SupplierResponse(
@@ -60,6 +61,7 @@ public record SupplierResponse(
                 e.getTelephone(),
                 e.getMobile(),
                 e.getSuppTypeId(),
-                e.getSystemEntryDate());
+                e.getSystemEntryDate(),
+                e.getVersion());
     }
 }

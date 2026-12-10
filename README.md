@@ -177,7 +177,8 @@ The backend-unavailable and restart checks done during acceptance were one-off s
   once, even if the form is then cancelled.
 - Mappings are changed through each item; there is no separate mapping screen. A customer's or
   supplier's **View** page lists the items mapped to it.
-- If two people edit the same record, the last save wins.
+- If two people edit the same record, the second save is refused and has to be redone after
+  reloading; changes are not merged. Delete does not check the version.
 - GSTIN, HSN, fax and website are free text; customer PIN, telephone and mobile are too. Supplier PIN,
   telephone and mobile accept digits only, with a maximum length and no minimum.
 - Amount fields reject `1.`, `.5` and thousands separators. Text beyond a field's limit is cut off while typing,

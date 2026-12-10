@@ -29,7 +29,9 @@ public record SupplierRequest(
         @Pattern(regexp = "\\d{1,6}", message = "must be up to 6 digits") String pinCode,
         @Pattern(regexp = "\\d{1,18}", message = "must be up to 18 digits") String telephone,
         @Pattern(regexp = "\\d{1,10}", message = "must be up to 10 digits") String mobile,
-        Integer suppTypeId) implements PartyRequest {
+        Integer suppTypeId,
+        /** The version the edit started from. Required on update, ignored on create. */
+        Integer version) implements PartyRequest {
 
     public SupplierRequest {
         suppCode = Text.clean(suppCode);

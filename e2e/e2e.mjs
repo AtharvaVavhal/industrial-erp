@@ -235,6 +235,21 @@ await step('Customer and supplier views list mapped items; item delete states th
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 })
 
+await step('Item: saving over a newer version is refused and the other save survives', async () => {
+  await goto(`/items/${itemId}/edit`)
+  await page.locator('#material').fill('Stale edit')
+  // Another user removes the supplier while this form is open.
+  const supplierMapping = (await api(`/items/${itemId}`)).suppliers[0]
+  await api(`/mappings/suppliers/${supplierMapping.mappingId}`, 'DELETE')
+  await api('/mappings/suppliers', 'POST', { itemId, supplierId: suppId })
+  await save()
+  await see('Someone else changed this record')
+  const d = await api(`/items/${itemId}`)
+  check(d.material !== 'Stale edit' && d.suppliers.length === 1, 'stale save was applied')
+  await link('Cancel').click()
+  await discard()
+})
+
 await step('Item: edit loads existing mappings; Cancel discards changes', async () => {
   await goto(`/items/${itemId}/edit`)
   await mapRows().filter({ hasText: SUPP }).waitFor()

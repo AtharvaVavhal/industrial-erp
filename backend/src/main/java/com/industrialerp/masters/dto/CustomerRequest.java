@@ -30,7 +30,9 @@ public record CustomerRequest(
         @Size(max = 20) String telephone,
         @Size(max = 20) String mobile,
         Integer customerTypeId,
-        Integer consigneeId) implements PartyRequest {
+        Integer consigneeId,
+        /** The version the edit started from. Required on update, ignored on create. */
+        Integer version) implements PartyRequest {
 
     public CustomerRequest {
         custCode = Text.clean(custCode);

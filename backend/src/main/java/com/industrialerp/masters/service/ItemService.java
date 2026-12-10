@@ -13,6 +13,8 @@ import com.industrialerp.masters.repository.ItemCustomerMappingRepository;
 import com.industrialerp.masters.repository.ItemRepository;
 import com.industrialerp.masters.repository.ItemSupplierMappingRepository;
 import com.industrialerp.masters.repository.LookupType;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -28,16 +30,18 @@ public class ItemService {
     private final CustomerMappingService customerMappingService;
     private final SupplierMappingService supplierMappingService;
     private final LookupService lookups;
+    private final EntityManager entityManager;
 
     ItemService(ItemRepository items, ItemCustomerMappingRepository customerMappings,
             ItemSupplierMappingRepository supplierMappings, CustomerMappingService customerMappingService,
-            SupplierMappingService supplierMappingService, LookupService lookups) {
+            SupplierMappingService supplierMappingService, LookupService lookups, EntityManager entityManager) {
         this.items = items;
         this.customerMappings = customerMappings;
         this.supplierMappings = supplierMappings;
         this.customerMappingService = customerMappingService;
         this.supplierMappingService = supplierMappingService;
         this.lookups = lookups;
+        this.entityManager = entityManager;
     }
 
     /** List rows do not carry mappings; fetch a single item for those. */
@@ -67,6 +71,10 @@ public class ItemService {
     @Transactional
     public ItemResponse update(Integer id, ItemRequest request) {
         Item item = find(id);
+        Versions.requireCurrent(request.version(), item.getVersion());
+        // Forced, because a change to the mappings alone does not touch the item row. It also locks
+        // the row, so a save running at the same time fails instead of overwriting this one.
+        entityManager.lock(item, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         if (items.existsByItemCodeIgnoreCaseAndIdNot(request.itemCode(), id)) {
             throw duplicate(request.itemCode());
         }

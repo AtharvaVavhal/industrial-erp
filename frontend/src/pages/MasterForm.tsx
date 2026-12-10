@@ -128,6 +128,8 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
       body.customerIds = mappings.filter((m) => m.type === 'customer').map((m) => m.id)
       body.supplierIds = mappings.filter((m) => m.type === 'supplier').map((m) => m.id)
     }
+    // The server refuses the update if someone else has saved since this record was loaded.
+    if (record) body.version = record.version
     return body
   }
 

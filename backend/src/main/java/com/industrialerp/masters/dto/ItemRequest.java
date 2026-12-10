@@ -34,7 +34,9 @@ public record ItemRequest(
         @Size(max = 50) String drawingNo,
         @Size(max = 500) String specification,
         List<@NotNull Integer> customerIds,
-        List<@NotNull Integer> supplierIds) {
+        List<@NotNull Integer> supplierIds,
+        /** The version the edit started from. Required on update, ignored on create. */
+        Integer version) {
 
     public ItemRequest {
         itemCode = Text.clean(itemCode);

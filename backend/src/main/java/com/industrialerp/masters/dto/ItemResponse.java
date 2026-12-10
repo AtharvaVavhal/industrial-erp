@@ -32,6 +32,7 @@ public record ItemResponse(
         String drawingNo,
         String specification,
         LocalDateTime systemEntryDate,
+        int version,
         List<PartnerRef> customers,
         List<PartnerRef> suppliers) {
 
@@ -62,6 +63,7 @@ public record ItemResponse(
                 e.getDrawingNo(),
                 e.getSpecification(),
                 e.getSystemEntryDate(),
+                e.getVersion(),
                 customers,
                 suppliers);
     }

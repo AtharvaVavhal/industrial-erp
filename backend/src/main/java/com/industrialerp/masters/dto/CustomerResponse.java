@@ -31,7 +31,8 @@ public record CustomerResponse(
         String mobile,
         Integer customerTypeId,
         Integer consigneeId,
-        LocalDateTime systemEntryDate) {
+        LocalDateTime systemEntryDate,
+        int version) {
 
     public static CustomerResponse from(Customer e) {
         return new CustomerResponse(
@@ -62,6 +63,7 @@ public record CustomerResponse(
                 e.getMobile(),
                 e.getCustomerTypeId(),
                 e.getConsigneeId(),
-                e.getSystemEntryDate());
+                e.getSystemEntryDate(),
+                e.getVersion());
     }
 }

@@ -13,6 +13,13 @@ public abstract class Party {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
+    @Version
+    private int version;
+
+    public int getVersion() {
+        return version;
+    }
+
     @CreationTimestamp
     @Column(name = "system_entry_date", updatable = false)
     private LocalDateTime systemEntryDate;

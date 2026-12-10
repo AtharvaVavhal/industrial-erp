@@ -49,6 +49,29 @@ class MasterApiIntegrationTest {
     }
 
     @Test
+    void staleUpdateIsRefusedAndKeepsTheOtherSave() throws Exception {
+        int supplier = supplier("V1");
+        String created = post("/api/items", "{\"itemCode\":\"%s-V\",\"itemName\":\"Versioned\"}".formatted(run))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String url = "/api/items/" + JsonPath.read(created, "$.id");
+        String opened = "{\"version\":%d,\"itemCode\":\"%s-V\",\"itemName\":\"Versioned\",\"supplierIds\":[%s]}";
+
+        // Only the mappings differ, which must still count as a change.
+        putAs(url, opened.formatted(0, run, supplier)).andExpect(status().isOk());
+        putAs(url, opened.formatted(0, run, "")).andExpect(status().isConflict());
+        mvc.perform(get(url)).andExpect(jsonPath("$.suppliers.length()").value(1));
+        putAs(url, "{\"itemCode\":\"%s-V\",\"itemName\":\"No version\"}".formatted(run))
+                .andExpect(status().isBadRequest());
+
+        // A mapping removed through the mapping API also makes an open form stale.
+        String current = mvc.perform(get(url)).andReturn().getResponse().getContentAsString();
+        int version = JsonPath.read(current, "$.version");
+        int mapping = JsonPath.read(current, "$.suppliers[0].mappingId");
+        mvc.perform(delete("/api/mappings/suppliers/" + mapping)).andExpect(status().isNoContent());
+        putAs(url, opened.formatted(version, run, supplier)).andExpect(status().isConflict());
+    }
+
+    @Test
     void itemSavesWithBothMappingsAndUpdatesThem() throws Exception {
         int customer = customer("C1");
         int supplier = supplier("S1");
@@ -291,7 +314,14 @@ class MasterApiIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    /** Updates must name the version they are based on, so this sends the current one. */
     private ResultActions put(String url, String body) throws Exception {
+        String current = mvc.perform(get(url)).andReturn().getResponse().getContentAsString();
+        Integer version = JsonPath.read(current, "$.version");
+        return putAs(url, body.replaceFirst("\\{", "{\"version\":" + version + ","));
+    }
+
+    private ResultActions putAs(String url, String body) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }

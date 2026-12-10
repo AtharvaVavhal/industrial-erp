@@ -41,3 +41,8 @@ Requirement comparison, unsaved-changes prompt, outage and restart checks, READM
 Spring Security session login, `ADMIN` and `VIEWER` roles, `user_account` table (`V5`), CSRF
 protection. `POST /api/auth/login` (form fields `username`, `password`), `POST /api/auth/logout`,
 `GET /api/auth/me`. Every other `/api` call needs a session; all non-GET calls need `ADMIN`.
+
+## Phase 6 - Concurrent edits (done 2026-12-10)
+`version` column on the three masters (`V6`). Responses carry `version`, and `PUT` must send it
+back: missing is 400, outdated is 409. Changing an item's mappings, including through
+`/api/mappings/*`, raises the item's version.

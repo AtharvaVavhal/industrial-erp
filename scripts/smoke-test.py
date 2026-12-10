@@ -80,7 +80,7 @@ try:
         call("GET", f"/api/{kind}/options", 200)
         found = call("GET", f"/api/{kind}?q={RUN}", 200)
         check(f"{kind} search finds the new record", found["totalElements"] == 1)
-        call("PUT", f"/api/{kind}/{record['id']}", 200, {code: f"{RUN}-{kind}", name: "Smoke updated"})
+        call("PUT", f"/api/{kind}/{record['id']}", 200, {"version": record["version"], code: f"{RUN}-{kind}", name: "Smoke updated"})
         call("POST", f"/api/{kind}", 409, {code: f"{RUN}-{kind}", name: "Duplicate"})
         call("POST", f"/api/{kind}", 400, {name: "No code"})
 
@@ -93,7 +93,8 @@ try:
     call("GET", f"/api/items/{item['id']}", 200)
     call("GET", "/api/items/options", 200)
     call("GET", f"/api/items?q={RUN}&page=0&size=5", 200)
-    call("PUT", f"/api/items/{item['id']}", 200, {**body, "itemName": "Smoke item updated"})
+    call("PUT", f"/api/items/{item['id']}", 200, {**body, "version": item["version"], "itemName": "Smoke item updated"})
+    call("PUT", f"/api/items/{item['id']}", 409, {**body, "version": item["version"], "itemName": "Stale"})
     call("POST", "/api/items", 409, body)
 
     for kind, key in [("customers", "customerId"), ("suppliers", "supplierId")]:
