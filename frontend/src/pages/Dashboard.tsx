@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import type { DashboardSummary } from '../api'
+import { useAuth } from '../auth'
 import { Icon } from '../components/Icon'
 import { EmptyState, ErrorBanner, Loading } from '../components/ui'
 import { masters } from '../masters'
 import { useApi } from '../useApi'
 
 export function Dashboard() {
+  const { canEdit } = useAuth()
   const { data, error, loading } = useApi<DashboardSummary>('/dashboard/summary')
   const metrics = [
     { label: 'Total Items', value: data?.items, icon: 'items', to: '/items' },
@@ -33,14 +35,16 @@ export function Dashboard() {
           </Link>
         ))}
       </div>
-      <section className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <h2 className="panel-title">Quick actions</h2>
-        <div className="flex flex-wrap gap-2">
-          {masters.map((m) => (
-            <Link key={m.route} className="btn btn-sm" to={`/${m.route}/new`}>+ New {m.singular}</Link>
-          ))}
-        </div>
-      </section>
+      {canEdit && (
+        <section className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <h2 className="panel-title">Quick actions</h2>
+          <div className="flex flex-wrap gap-2">
+            {masters.map((m) => (
+              <Link key={m.route} className="btn btn-sm" to={`/${m.route}/new`}>+ New {m.singular}</Link>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="panel overflow-hidden">
         <div className="panel-header">
           <h2 className="panel-title">Recent items</h2>

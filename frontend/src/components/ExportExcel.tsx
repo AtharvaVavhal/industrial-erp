@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { SESSION_EXPIRED } from '../api'
 import type { Master } from '../masters'
 import { Icon } from './Icon'
 import { ErrorBanner } from './ui'
@@ -23,6 +24,7 @@ export function ExportExcel({ master }: { master: Master }) {
         throw new Error('Cannot reach the server. Check that the backend is running and try again.')
       }
       if (!response.ok) {
+        if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED))
         const problem = await response.json().catch(() => null)
         throw new Error(problem?.detail ?? 'Could not export Excel. Please try again.')
       }

@@ -112,7 +112,9 @@ All columns in the screenshots exist: Item 25, Customer 28, Supplier 27.
    the text from the selected lookup. Exception: a typed customer/supplier `Branch` is kept.
    An empty `Branch` is filled with the Login Branch name, and that copy follows later Login Branch
    changes. A typed `Branch` identical to the Login Branch name is treated as such a copy.
-3. **Audit columns** (username, login branch, user ids) stay empty unless supplied, as there is no login.
+3. **Audit columns** (username, login branch, user ids) stay empty unless supplied; they are not
+   filled from the signed-in account. Login (administrator and read-only viewer) was added on
+   2026-12-10 at the project owner's request and is not part of the problem statement.
 4. **Codes** are typed by the user. Auto-numbering is not built.
 5. **One item can have both customers and suppliers.** (image9 greys out the other radio button;
    we deliberately do not copy that restriction.)

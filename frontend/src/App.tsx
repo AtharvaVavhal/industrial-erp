@@ -1,5 +1,6 @@
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { version } from '../package.json'
+import { useAuth } from './auth'
 import { Icon } from './components/Icon'
 import { ExportExcel } from './components/ExportExcel'
 import { masters, type Master } from './masters'
@@ -47,6 +48,26 @@ function usePage() {
   }
 }
 
+function Account() {
+  const { user, signOut } = useAuth()
+
+  function leave() {
+    // MasterForm marks unsaved work; signing out would drop it.
+    if (document.querySelector('[data-dirty]') && !window.confirm('Discard unsaved changes and sign out?')) return
+    void signOut()
+  }
+
+  return (
+    <div className="flex items-center gap-3 text-[13px] text-muted">
+      <span>
+        <span className="font-medium text-ink">{user.username}</span>
+        {user.role === 'ADMIN' ? ' · Administrator' : ' · Read only'}
+      </span>
+      <button type="button" className="btn btn-sm" onClick={leave}>Sign out</button>
+    </div>
+  )
+}
+
 function Sidebar() {
   return (
     <aside className="flex shrink-0 flex-col border-line bg-surface max-md:border-b md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto md:border-r">
@@ -83,12 +104,14 @@ function Sidebar() {
 
 export default function App() {
   const page = usePage()
+  const { canEdit } = useAuth()
+  const readOnlyNotice = <p className="text-sm text-muted">Your account is read-only.</p>
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center border-b border-line bg-surface px-6">
+        <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-6">
           <nav aria-label="Breadcrumb">
             <ol className="flex gap-2 text-[13px] text-muted">
               {page.crumbs.map((c, i) => (
@@ -101,6 +124,7 @@ export default function App() {
               ))}
             </ol>
           </nav>
+          <Account />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-5">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -111,7 +135,7 @@ export default function App() {
             {page.addTo && (
               <div className="flex flex-wrap items-start gap-2">
                 {page.exportMaster && <ExportExcel key={page.exportMaster.route} master={page.exportMaster} />}
-                <Link className="btn btn-primary" to={page.addTo.to}>{page.addTo.label}</Link>
+                {canEdit && <Link className="btn btn-primary" to={page.addTo.to}>{page.addTo.label}</Link>}
               </div>
             )}
           </div>
@@ -120,11 +144,11 @@ export default function App() {
             {masters.flatMap((m) => [
               <Route key={m.route} path={`/${m.route}`} element={<MasterList key={m.route} master={m} />} />,
               <Route key={`${m.route}-new`} path={`/${m.route}/new`}
-                element={<MasterForm key={`${m.route}-new`} master={m} mode="new" />} />,
+                element={canEdit ? <MasterForm key={`${m.route}-new`} master={m} mode="new" /> : readOnlyNotice} />,
               <Route key={`${m.route}-view`} path={`/${m.route}/:id`}
                 element={<MasterForm key={`${m.route}-view`} master={m} mode="view" />} />,
               <Route key={`${m.route}-edit`} path={`/${m.route}/:id/edit`}
-                element={<MasterForm key={`${m.route}-edit`} master={m} mode="edit" />} />,
+                element={canEdit ? <MasterForm key={`${m.route}-edit`} master={m} mode="edit" /> : readOnlyNotice} />,
             ])}
             <Route path="*" element={<p className="text-sm text-muted">There is nothing at this address.</p>} />
           </Routes>

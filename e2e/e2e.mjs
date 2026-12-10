@@ -1,9 +1,10 @@
 // Browser end-to-end tests. Needs both servers running and the demo data loaded; see ../README.md.
 // Creates records prefixed E2E<digits> and removes them at the end. Run it only against a local database.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { env, signIn } from './session.mjs'
 
 const WEB = 'http://localhost:5173'
 const RUN = 'E2E' + Date.now().toString().slice(-6)
@@ -12,29 +13,22 @@ mkdirSync(SHOTS, { recursive: true })
 const results = []
 const consoleErrors = []
 
+// Goes through the browser context, so it uses the same session as the page.
 const api = async (path, method = 'GET', body) => {
-  const r = await fetch(`${WEB}/api${path}`, {
+  const token = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value
+  const r = await page.request.fetch(`${WEB}/api${path}`, {
     method,
-    headers: body && { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
+    headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { 'X-XSRF-TOKEN': token }) },
+    data: body && JSON.stringify(body),
   })
-  return r.status === 204 ? null : r.json()
+  return r.status() === 204 ? null : r.json()
 }
 const find = async (route, code) => (await api(`/${route}?q=${code}`)).content[0]
 
 // Dropdown values have no delete API, so they are removed with the mysql client using backend/.env.
-const env = Object.fromEntries(readFileSync(new URL('../backend/.env', import.meta.url), 'utf8')
-  .split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]))
 const mysql = (sql) => execFileSync('mysql',
   ['-h', '127.0.0.1', '-P', env.DB_PORT, '-u', env.DB_USERNAME, env.DB_NAME, '-e', sql],
   { env: { ...process.env, MYSQL_PWD: env.DB_PASSWORD } })
-
-// Fail before creating anything if a prerequisite is missing.
-mysql('select 1')
-if (!(await find('items', 'DEMO-ITEM-001'))) {
-  console.error('Demo data is not loaded. Run: ./scripts/demo-data.sh load')
-  process.exit(1)
-}
 
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage({ viewport: { width: 1366, height: 850 } })
@@ -47,6 +41,16 @@ page.on('console', (m) => {
   // Expected 4xx responses are logged by Chrome as "Failed to load resource".
   if (['error', 'warning'].includes(m.type()) && !m.text().startsWith('Failed to load resource')) consoleErrors.push(m.text())
 })
+
+await signIn(page, WEB)
+
+// Fail before creating anything if a prerequisite is missing.
+mysql('select 1')
+if (!(await find('items', 'DEMO-ITEM-001'))) {
+  console.error('Demo data is not loaded. Run: ./scripts/demo-data.sh load')
+  await browser.close()
+  process.exit(1)
+}
 
 const see = (text) => page.getByText(text, { exact: false }).first().waitFor()
 const check = (cond, msg) => { if (!cond) throw new Error(msg) }
@@ -431,6 +435,50 @@ await step('Validation: invisible mandatory text and bad email are rejected in t
   await see('Enter a valid email address.')
   page.off('request', watch)
   check(!sent, 'invalid form was submitted')
+})
+
+await step('Sign in: wrong password is refused; signing out returns to the sign-in screen', async () => {
+  await button('Sign out').click()
+  await page.getByLabel('Username').fill(env.ADMIN_USERNAME)
+  await page.getByLabel('Password').fill('not-the-password')
+  await button('Sign in').click()
+  await see('Wrong username or password.')
+  await signIn(page, WEB)
+})
+
+await step('Viewer: can read, sees no write controls, and the server refuses writes', async () => {
+  await button('Sign out').click()
+  await page.getByLabel('Username').waitFor()
+  await signIn(page, WEB, 'VIEWER')
+  await see('Read only')
+  await goto('/items')
+  await row('DEMO-ITEM-001').getByRole('link', { name: 'View' }).waitFor()
+  for (const control of [link('+ Add Item'), link('Edit'), button('Delete')]) {
+    check(await control.count() === 0, 'viewer sees a write control')
+  }
+  await goto('/items/new')
+  await see('Your account is read-only.')
+  const refused = await api('/lookups/units', 'POST', { name: `${RUN}-viewer` })
+  check(refused.status === 403, 'viewer write was not refused')
+  await button('Sign out').click()
+  await page.getByLabel('Username').waitFor()
+  await signIn(page, WEB)
+})
+
+await step('Expired session: sign in again over the form without losing what was typed', async () => {
+  await goto('/customers/new')
+  await page.locator('#custCode').fill(`${RUN}-EXP`)
+  await page.locator('#custName').fill('Expired session')
+  await page.context().clearCookies({ name: 'JSESSIONID' })
+  await save()
+  const dialog = page.getByRole('dialog', { name: 'Session expired' })
+  await dialog.getByLabel('Username').fill(env.ADMIN_USERNAME)
+  await dialog.getByLabel('Password').fill(env.ADMIN_PASSWORD)
+  await dialog.getByRole('button', { name: 'Sign in' }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  check(await page.locator('#custName').inputValue() === 'Expired session', 'typed input lost')
+  await save()
+  await see(`Customer ${RUN}-EXP saved.`)
 })
 
 // Clean up anything this run created.

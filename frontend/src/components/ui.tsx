@@ -31,7 +31,7 @@ export function EmptyState({ icon = 'empty', title, children }: { icon?: IconNam
 }
 
 /** Native modal dialog: traps focus, makes the page inert and closes on Escape. */
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {

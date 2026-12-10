@@ -36,3 +36,8 @@ endpoints are not used by the UI). Field lists live in `frontend/src/masters.ts`
 
 ## Phase 4 - Acceptance (done 2026-12-08)
 Requirement comparison, unsaved-changes prompt, outage and restart checks, README.
+
+## Phase 5 - Authentication (done 2026-12-10)
+Spring Security session login, `ADMIN` and `VIEWER` roles, `user_account` table (`V5`), CSRF
+protection. `POST /api/auth/login` (form fields `username`, `password`), `POST /api/auth/logout`,
+`GET /api/auth/me`. Every other `/api` call needs a session; all non-GET calls need `ADMIN`.

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api, type MasterRecord, type Page } from '../api'
 import { Icon } from '../components/Icon'
+import { useAuth } from '../auth'
 import { ConfirmDelete, EmptyState, ErrorBanner, Loading } from '../components/ui'
 import type { Master } from '../masters'
 import { useApi } from '../useApi'
@@ -9,6 +10,7 @@ import { useApi } from '../useApi'
 const SIZE = 10
 
 export function MasterList({ master }: { master: Master }) {
+  const { canEdit } = useAuth()
   const [params, setParams] = useSearchParams()
   const notice = (useLocation().state as { notice?: string } | null)?.notice
   const q = params.get('q') ?? ''
@@ -100,7 +102,7 @@ export function MasterList({ master }: { master: Master }) {
                       </EmptyState>
                     ) : (
                       <EmptyState icon={master.route} title="No records yet.">
-                        <p className="panel-note">Use “Add {master.singular}” to create the first one.</p>
+                        {canEdit && <p className="panel-note">Use “Add {master.singular}” to create the first one.</p>}
                       </EmptyState>
                     )}
                   </td>
@@ -116,9 +118,13 @@ export function MasterList({ master }: { master: Master }) {
                   ))}
                   <td className="td pr-3 text-right whitespace-nowrap">
                     <Link className="btn-row" to={`/${master.route}/${record.id}`}>View</Link>
-                    <Link className="btn-row" to={`/${master.route}/${record.id}/edit`}>Edit</Link>
-                    <button type="button" className="btn-row btn-row-danger"
-                      onClick={() => { setDeleteError(''); setDoomed(record) }}>Delete</button>
+                    {canEdit && (
+                      <>
+                        <Link className="btn-row" to={`/${master.route}/${record.id}/edit`}>Edit</Link>
+                        <button type="button" className="btn-row btn-row-danger"
+                          onClick={() => { setDeleteError(''); setDoomed(record) }}>Delete</button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

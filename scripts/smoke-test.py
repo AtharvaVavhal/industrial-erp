@@ -1,26 +1,48 @@
 #!/usr/bin/env python3
 """Calls every REST endpoint on a running backend and removes what it creates.
 
+Signs in with ADMIN_USERNAME / ADMIN_PASSWORD from the environment or backend/.env.
+
 Usage: python3 scripts/smoke-test.py [base-url]
 """
 import json
+import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
+from http.cookiejar import CookieJar
+from pathlib import Path
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080"
 RUN = "SMOKE-" + uuid.uuid4().hex[:6].upper()
 results = []
 
 
-def call(method, path, expected, body=None):
-    request = urllib.request.Request(
-        BASE + path, method=method,
-        data=None if body is None else json.dumps(body).encode(),
-        headers={"Content-Type": "application/json"})
+cookies = CookieJar()
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
+
+
+def credential(name):
+    env_file = Path(__file__).resolve().parent.parent / "backend" / ".env"
+    lines = env_file.read_text().splitlines() if env_file.exists() else []
+    stored = dict(line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+    value = os.environ.get(name) or stored.get(name, "").strip()
+    if not value:
+        sys.exit(f"{name} is not set in the environment or backend/.env")
+    return value
+
+
+def call(method, path, expected, body=None, form=None):
+    headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json"}
+    token = next((c.value for c in cookies if c.name == "XSRF-TOKEN"), None)
+    if token:
+        headers["X-XSRF-TOKEN"] = token
+    data = urllib.parse.urlencode(form).encode() if form else None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(BASE + path, method=method, data=data, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
+        with opener.open(request, timeout=20) as response:
             status, raw = response.status, response.read()
     except urllib.error.HTTPError as error:
         status, raw = error.code, error.read()
@@ -39,6 +61,10 @@ def check(label, condition):
 
 created = []
 try:
+    call("GET", "/api/items", 401)
+    call("POST", "/api/auth/login", 204,
+         form={"username": credential("ADMIN_USERNAME"), "password": credential("ADMIN_PASSWORD")})
+    call("GET", "/api/auth/me", 200)
     for kind in ["countries", "states", "cities", "branches", "users", "categories", "sub-categories",
                  "manufacturers", "colours", "units", "customer-types", "supplier-types", "consignees"]:
         call("GET", f"/api/lookups/{kind}", 200)

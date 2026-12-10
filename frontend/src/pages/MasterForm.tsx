@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, type MasterRecord } from '../api'
+import { useAuth } from '../auth'
 import { LookupSelect } from '../components/LookupSelect'
 import { MappedItems } from '../components/MappedItems'
 import { MappingSection, type Mapping } from '../components/MappingSection'
@@ -60,6 +61,7 @@ function validate(field: Field, value: string): string | undefined {
 
 function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' | 'edit'; record?: MasterRecord }) {
   const navigate = useNavigate()
+  const { canEdit } = useAuth()
   const readOnly = mode === 'view'
   const isItem = master.route === 'items'
   const fields = master.sections.flatMap((s) => s.fields)
@@ -255,11 +257,11 @@ function Form({ master, mode, record }: { master: Master; mode: 'new' | 'view' |
           <>
             <Link className="btn" to={`/${master.route}`}>Back to list</Link>
             {/* A distinct key stops React reusing this node as the submit button. */}
-            <Link key="edit" className="btn btn-primary" to={`/${master.route}/${record!.id}/edit`}>Edit</Link>
+            {canEdit && <Link key="edit" className="btn btn-primary" to={`/${master.route}/${record!.id}/edit`}>Edit</Link>}
           </>
         ) : (
           <>
-            {dirty && <span className="panel-note mr-auto">Unsaved changes</span>}
+            {dirty && <span data-dirty className="panel-note mr-auto">Unsaved changes</span>}
             <Link className="btn" to={`/${master.route}`}>Cancel</Link>
             <button type="button" className="btn" onClick={clear}>Clear</button>
             <button type="submit" className="btn btn-primary px-6" disabled={saving}>

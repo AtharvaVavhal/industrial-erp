@@ -23,6 +23,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,8 @@ import org.w3c.dom.Element;
 /** Uses the configured local MySQL database; every fixture is rolled back. */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(CsrfByDefault.class)
+@WithMockUser(roles = "ADMIN")
 @Transactional
 class ExcelExportTest {
     private static final String MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
+import { signIn } from './session.mjs'
 
 const WEB = process.env.ERP_WEB_URL || 'http://localhost:5173'
 const PYTHON = process.env.ERP_PYTHON || 'python3'
@@ -16,6 +17,7 @@ const page = await browser.newPage({ viewport: { width: 1366, height: 850 }, acc
 page.setDefaultTimeout(10000)
 const errors = []
 page.on('pageerror', error => errors.push(error.message))
+await signIn(page, WEB)
 
 async function records(route, q) {
   const all = []

@@ -19,7 +19,8 @@ Requirements: `docs/REQUIREMENTS.md`. Plan and API: `docs/IMPLEMENTATION_PLAN.md
 - Database configuration comes from the environment. No credentials in source control.
 - Never present mock data as database data. No sample masters in migrations.
 - No field from the problem statement may be silently dropped; deviations go in `docs/REQUIREMENTS.md`.
-- No Docker, microservices or authentication unless asked.
+- No Docker or microservices unless asked. Authentication is session login with ADMIN and VIEWER
+  roles; every new `/api` endpoint is covered by `SecurityConfig` (GET for both, writes ADMIN only).
 - Applied migrations are immutable; schema changes are new `V<n>__*.sql` files.
 - Work in phases; do not start the next phase until told.
 

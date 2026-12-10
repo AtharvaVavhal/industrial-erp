@@ -53,6 +53,22 @@ cd frontend && npm run dev
 
 Stop either one with `Ctrl+C`. Data stays in MySQL.
 
+### Signing in
+
+The app asks for a username and password. On first start the backend creates the accounts named in
+`backend/.env`: `ADMIN_USERNAME` / `ADMIN_PASSWORD`, and optionally `VIEWER_USERNAME` /
+`VIEWER_PASSWORD` (8 characters or more). `scripts/setup-db.sh` generates both. If your `.env` was
+created before login was added, add those lines yourself.
+
+- **Administrator:** everything. **Viewer:** read and export only; the server refuses writes.
+- Existing accounts are never overwritten. To change a password, delete the row from
+  `user_account`, update `.env` and restart the backend.
+- Passwords are stored as BCrypt hashes. Sessions last 30 minutes without activity, and writes
+  require the CSRF token.
+- Over HTTPS set `SESSION_COOKIE_SECURE=true`. Without HTTPS, passwords cross the network in clear
+  text, so do not expose this setup beyond your own machine.
+- Swagger UI shows the API without signing in. To call it, sign in through the app first.
+
 ### Export to Excel
 
 On Item Master, Customer Master or Supplier Master, click **Export Excel** beside **Add**.
@@ -153,7 +169,9 @@ The backend-unavailable and restart checks done during acceptance were one-off s
 
 ## Known limitations
 
-- No login or user permissions. "User" and "Login Branch" are plain dropdown values.
+- Login is basic: no screen to manage accounts or change passwords, no lock-out after failed
+  attempts, and sessions end when the backend restarts. "User" and "Login Branch" on the masters are
+  plain dropdown values, not the signed-in account.
 - Codes are typed by hand.
 - Dropdown values can be added but not renamed or deleted. A value added with **+** is saved at
   once, even if the form is then cancelled.
